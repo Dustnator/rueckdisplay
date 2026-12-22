@@ -1,0 +1,19 @@
+# Signaturschluessel: niemals hochladen
+*.jks
+*.keystore
+*.pass
+*.p12
+*.pfx
+*.pem
+.env*
+local.properties
+Schluessel_PRIVAT/
+
+# Bauergebnisse (APK gehoert in die Releases)
+out/
+gen/
+*.apk
+*.idsig
+__pycache__/
+.idea/
+.DS_Store
