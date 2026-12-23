@@ -1,5 +1,6 @@
 package de.rueckdisplay.app;
 
+import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.KeyguardManager;
 import android.app.Notification;
@@ -16,6 +17,7 @@ import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Display;
@@ -31,7 +33,13 @@ public class KeeperService extends Service implements DisplayManager.DisplayList
     static KeeperService instance;
     static String token;
     private final Brain brain = new Brain(this);
-    private boolean stopping, wakeWanted, wasLit;
+    private boolean stopping, wakeWanted, wasLit, wasMain;
+    private boolean misplaced; // ohne Shizuku landete das Fenster auf dem Hauptdisplay: nicht von selbst noch einmal probieren
+    private long litAt; // hinten eingeschaltet, Animation noch nicht gesehen
+    private final Runnable missing = new Runnable() { public void run() {
+        if (litAt != 0 && !stopping) App.log("Hinten an, aber Xiaomis Anzeige ist vorn" + (unlocked() ? "" : " (gesperrt)"));
+        litAt = 0;
+    }};
     private final Runnable tick = new Runnable() { public void run() { if (!stopping) brain.tick(); }};
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -57,6 +65,8 @@ public class KeeperService extends Service implements DisplayManager.DisplayList
         try { startForeground(1, note()); }
         catch (Throwable t) { App.log("Dienst darf gerade nicht starten: " + t); stopSelf(); }
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(this, App.MAIN);
+        wasMain = mainOn();
+        wasLit = lit();
         IntentFilter f = new IntentFilter(Intent.ACTION_USER_PRESENT);
         f.addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
         registerReceiver(receiver, f);
@@ -67,10 +77,11 @@ public class KeeperService extends Service implements DisplayManager.DisplayList
         if (STOP.equals(a)) { App.prefs(this).edit().putBoolean("on", false).apply(); shutdown(); return START_NOT_STICKY; }
         App.prefs(this).edit().putBoolean("on", true).apply();
         if (XIAOMI_SCREEN.equals(a)) brain.swipe(Rules.OTHER, false);
+        else if (i == null) { App.log("Vom System neu gestartet"); brain.arrive(); } // kein Knopfdruck, also vorn nicht stören
         else if (BOOT.equals(a)) App.MAIN.postDelayed(new Runnable() { public void run() { // Xiaomis Anzeige erst fertig starten lassen
-            if (!stopping && !shown()) { App.log("Start nach Neustart oder Update"); brain.start(); }
+            if (!stopping && !shown()) { App.log("Start nach Neustart oder Update"); brain.arrive(); }
         }}, 9000);
-        else brain.start();
+        else { misplaced = false; brain.start(); }
         return App.auto(this) ? START_STICKY : START_NOT_STICKY;
     }
 
@@ -102,12 +113,30 @@ public class KeeperService extends Service implements DisplayManager.DisplayList
         instance.brain.swipe(s, true);
     }
     static void onHidden() { if (instance != null && !instance.stopping) instance.brain.onHidden(); }
-    static void onShownOnRear() { if (instance != null) instance.brain.onShown(); }
+    static void onShownOnRear() {
+        KeeperService s = instance;
+        if (s == null) return;
+        s.brain.onShown();
+        s.seen();
+    }
+    static void onTouched() { if (instance != null) instance.brain.onTouched(); }
 
-    static void onOpenedOnMain(int task) {
+    /** Fürs Protokoll: Wie schnell ist nach dem Einschalten die Animation zu sehen? */
+    private void seen() {
+        if (litAt == 0 || !shown() || !lit()) return;
+        App.log("Hinten an, Animation nach " + (now() - litAt) + " ms" + (unlocked() ? "" : " (gesperrt)"));
+        litAt = 0;
+        App.MAIN.removeCallbacks(missing);
+    }
+
+    /** false: Von hier kommt das Fenster nicht weiter und soll sich schließen. Unsichtbar würde es vorn alles blockieren. */
+    static boolean onOpenedOnMain(int task) {
         KeeperService s = instance;
         Display rear = s == null ? null : App.rear(s);
-        if (rear != null) Shell.run("Verschieben nach hinten", "am display move-stack " + task + " " + rear.getDisplayId());
+        if (rear == null) return false;
+        if (!Shell.ready()) { s.misplaced = true; s.brain.onMisplaced(); return false; }
+        Shell.run("Verschieben nach hinten", "am display move-stack " + task + " " + rear.getDisplayId());
+        return true;
     }
 
     static void onCreatedOnRear(final int id) {
@@ -132,6 +161,16 @@ public class KeeperService extends Service implements DisplayManager.DisplayList
         }});
     }
 
+    /** Anruf: Rückdisplay einschalten, falls es dunkel ist. Das Hauptdisplay geht erst einen Moment nach der Mitteilung an. */
+    static void ringing() {
+        final KeeperService s = instance;
+        if (s == null || !Shell.ready()) return;
+        App.MAIN.postDelayed(new Runnable() { public void run() {
+            Display rear = App.rear(s);
+            if (rear != null && !s.stopping && !s.lit() && s.alive()) s.light(rear.getDisplayId());
+        }}, 1200);
+    }
+
     private void light(int id) { if (upright()) Shell.run("Rückdisplay einschalten", "input -d " + id + " keyevent KEYCODE_WAKEUP"); }
 
     // Brain.Device
@@ -141,14 +180,30 @@ public class KeeperService extends Service implements DisplayManager.DisplayList
     @Override public boolean unlocked() { return !((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked(); }
     @Override public boolean shown() { RearActivity a = RearActivity.current; return a != null && a.started && a.onRear(); }
     @Override public boolean alive() { RearActivity a = RearActivity.current; return a != null && a.onRear(); }
-    @Override public boolean canLaunch() { return Shell.ready() || MainActivity.visible || shown() || Settings.canDrawOverlays(this); }
+    @Override public boolean canLaunch() { return Shell.ready() || (!misplaced && (Page.visible() || shown() || Settings.canDrawOverlays(this))); }
     @Override public boolean mayLight() { return App.lit(this) && upright(); }
+    @Override public boolean shell() { return Shell.ready(); }
+
+    /** Nur ohne Shizuku. Das ist kein neuer Start: Unser Fenster liegt noch unter Xiaomis Uhr, sein Task kommt nur wieder nach oben. */
+    @Override public boolean raise() {
+        RearActivity a = RearActivity.current;
+        if (a == null || !a.onRear()) return false;
+        try {
+            for (ActivityManager.AppTask t : ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getAppTasks())
+                if (t.getTaskInfo().persistentId == a.getTaskId()) { t.moveToFront(); return true; }
+            App.log("Nach vorn holen: eigenes Fenster nicht gefunden");
+        } catch (Throwable t) { App.log("Nach vorn holen: " + t); }
+        return false;
+    }
     @Override public void later(long ms) { App.MAIN.removeCallbacks(tick); App.MAIN.postDelayed(tick, Math.max(0, ms)); }
     @Override public void log(String s) { App.log(s); }
 
+    private Display main() { return ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplay(Display.DEFAULT_DISPLAY); }
+    @Override public boolean mainOn() { Display m = main(); return m != null && m.getState() == Display.STATE_ON; }
+
     /** Hauptdisplay an und nicht quer: Sonst legt HyperOS beim Einschalten einen Hinweis über das Rückdisplay. */
     private boolean upright() {
-        Display m = ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplay(Display.DEFAULT_DISPLAY);
+        Display m = main();
         return m != null && m.getState() == Display.STATE_ON && m.getRotation() != Surface.ROTATION_90 && m.getRotation() != Surface.ROTATION_270;
     }
 
@@ -273,17 +328,35 @@ public class KeeperService extends Service implements DisplayManager.DisplayList
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(this);
         unregisterReceiver(receiver);
         App.MAIN.removeCallbacks(tick);
+        App.MAIN.removeCallbacks(missing);
         if (instance == this) instance = null;
         super.onDestroy();
     }
     @Override public void onDisplayAdded(int id) {}
     @Override public void onDisplayRemoved(int id) {}
     @Override public void onDisplayChanged(int id) {
-        if (id == Display.DEFAULT_DISPLAY || stopping) return;
+        if (stopping) return;
+        if (id == Display.DEFAULT_DISPLAY) {
+            boolean on = mainOn();
+            if (on == wasMain) return;
+            wasMain = on;
+            if (brain.onMainChanged(on)) hold();
+            return;
+        }
         boolean now = lit();
         if (now == wasLit) return; // sonst melden Bildwechselraten mehrmals pro Sekunde
         wasLit = now;
         brain.onLitChanged();
+        App.MAIN.removeCallbacks(missing);
+        litAt = now ? now() : 0;
+        if (now) { seen(); App.MAIN.postDelayed(missing, 1500); }
+        else if (!Shell.ready()) hold();
+    }
+
+    /** Kurz wach bleiben: Sonst schläft das Handy ein, bevor die Animation hinten wieder vorn ist. */
+    private void hold() {
+        try { ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Rueckdisplay:zurueck").acquire(5000); }
+        catch (Throwable t) { App.log("Wachbleiben: " + t); }
     }
     @Override public IBinder onBind(Intent i) { return null; }
 }

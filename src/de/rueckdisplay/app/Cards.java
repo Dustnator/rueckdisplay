@@ -1,7 +1,6 @@
 package de.rueckdisplay.app;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
@@ -11,13 +10,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Karte mit Vorschaubild und Namen, für die Auswahl vorn und hinten. Maße in Pixeln. */
 final class Cards {
-    static LinearLayout card(Context c, Bitmap picture, String title, boolean selected, int w, final int radius, int text, int stroke) {
+    /** inside: was auf der Karte zu sehen ist, null zeigt ein Plus. */
+    static LinearLayout card(Context c, View inside, String title, boolean selected, int w, final int radius, int text, int stroke) {
         int h = w * 596 / 976;
         FrameLayout f = new FrameLayout(c);
         f.setBackgroundColor(0xFF20244A);
@@ -25,15 +24,7 @@ final class Cards {
             @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius); }
         });
         f.setClipToOutline(true);
-        if (picture != null) {
-            ImageView i = new ImageView(c);
-            i.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            i.setImageBitmap(picture);
-            f.addView(i, new FrameLayout.LayoutParams(-1, -1));
-        } else {
-            TextView plus = label(c, "+", h / 3);
-            f.addView(plus, new FrameLayout.LayoutParams(-1, -1));
-        }
+        f.addView(inside != null ? inside : label(c, "+", h / 3), new FrameLayout.LayoutParams(-1, -1));
         GradientDrawable line = new GradientDrawable();
         line.setColor(Color.TRANSPARENT);
         line.setCornerRadius(radius);

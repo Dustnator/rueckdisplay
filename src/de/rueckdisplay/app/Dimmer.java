@@ -60,9 +60,12 @@ final class Dimmer {
     }
 
     void minute() {
-        if (started && dim && state != OFF) v.push();
+        fresh();
         alarm();
     }
+
+    /** Neuer Titel oder Hinweis: ein neues Bild, falls gerade gedimmt. */
+    void fresh() { if (started && dim && state != OFF) v.push(); }
 
     private void alarm() { v.alarm(started && dim && state != OFF); }
 }

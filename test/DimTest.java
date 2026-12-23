@@ -23,7 +23,8 @@ public class DimTest {
         check("3 Stunden gedimmt: Uhr stimmt jede Minute", right);
         int n = p.pushes; for (int i = 0; i < 50; i++) { p.set(3); p.set(4); }
         check("Wechsel der Helligkeit löst keine Schleife aus", p.pushes == n);
-        p.set(1); n = p.pushes; p.pass(60); check("Ganz aus: kein Wecker, kein Zeichnen", !p.alarm && p.pushes == n);
+        n = p.pushes; p.d.fresh(); check("Neuer Titel: genau ein neues Bild", p.pushes == n + 1);
+        p.set(1); n = p.pushes; p.d.fresh(); p.pass(60); check("Ganz aus: kein Wecker, kein Zeichnen", !p.alarm && p.pushes == n);
         p.set(3); check("Aus, dann gedimmt: aktuelle Zeit", p.shownMinute == p.minute && p.alarm);
         p.set(2); check("Wieder an: Animation und aktuelle Zeit", !p.shownDim && p.shownMinute == p.minute && !p.alarm);
         p.set(3); p.d.started(false); check("Verdeckt (Kamera, Xiaomi): kein Wecker", !p.alarm);

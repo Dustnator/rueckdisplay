@@ -5,6 +5,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.List;
@@ -33,16 +34,21 @@ final class Picker extends FrameLayout {
         row.setPadding(mid - card / 2, 0, w - mid - card / 2, 0);
         List<Scene> all = Scene.all(c);
         String now = Scene.current(c).id;
+        ImageView[] pictures = new ImageView[all.size()];
         int at = 0;
         for (int i = 0; i < all.size(); i++) {
             final Scene s = all.get(i);
             boolean sel = s.id.equals(now);
             if (sel) at = i;
-            LinearLayout v = Cards.card(c, s.preview(c), s.title, sel, card, Math.round(card * .08f), Math.round(h * .068f), Math.round(h * .012f));
+            LinearLayout v = Cards.card(c, pictures[i] = new ImageView(c), s.title, sel, card, Math.round(card * .08f), Math.round(h * .068f), Math.round(h * .012f));
             v.setOnClickListener(new OnClickListener() { public void onClick(View x) { listener.picked(s); }});
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
             if (i > 0) p.leftMargin = gap;
             row.addView(v, p);
+        }
+        for (int k = 0; k < all.size(); k++) { // von der sichtbaren Karte nach außen
+            if (at - k >= 0) Thumbs.into(pictures[at - k], all.get(at - k));
+            if (k > 0 && at + k < all.size()) Thumbs.into(pictures[at + k], all.get(at + k));
         }
         final Strip strip = new Strip(c, card + gap, all.size());
         strip.setHorizontalScrollBarEnabled(false);
@@ -62,7 +68,7 @@ final class Picker extends FrameLayout {
     }
 
     void touched() { removeCallbacks(timeout); postDelayed(timeout, OPEN_MS); }
-    void stop() { removeCallbacks(timeout); }
+    void stop() { removeCallbacks(timeout); Thumbs.trim(); }
 
     /** Bleibt nach dem Wischen immer mit einer Karte in der Mitte stehen. */
     private static final class Strip extends HorizontalScrollView {

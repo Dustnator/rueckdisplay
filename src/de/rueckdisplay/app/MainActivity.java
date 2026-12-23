@@ -1,17 +1,16 @@
 package de.rueckdisplay.app;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.AppOpsManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,11 +18,9 @@ import android.os.Process;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.view.Display;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.CompoundButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -36,42 +33,56 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Die App auf dem großen Display: Hauptscreen auswählen, eigene Dateien hinzufügen, einrichten. */
-public class MainActivity extends Activity {
+public class MainActivity extends Page {
     private static final int PICK = 7, FOLDER = 8;
-    static final String VERSION = "1.8.1";
-    static boolean visible;
+    static final String VERSION = "1.10";
     static Runnable onScene; // hinten wurde ein anderer Hauptscreen gewählt
-    private LinearLayout root, gallery;
-    private TextView status, log, busy, folderInfo;
-    private Button shizuku, setup, start, stop, rotate, old, folderPick, folderRead, folderOff;
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private boolean asked;   // gerade in den Einstellungen für den Zugriff auf Mitteilungen
+    private LinearLayout gallery;
+    private TextView status, log, busy, folderInfo, inboxInfo;
+    private Button shizuku, setup, start, stop, rotate, old, folderPick, folderRead, folderOff, inbox;
+    private boolean due; // Auffrischen steht schon an
+    private final Runnable refresh = new Runnable() { public void run() { due = false; refresh(); }};
+    /** Viele Meldungen kurz nacheinander ergeben ein einziges Auffrischen. Derselbe Thread zeichnet auch das Rückdisplay. */
+    private final Runnable soon = new Runnable() { public void run() { if (due) return; due = true; App.MAIN.postDelayed(refresh, 120); }};
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Scene.migrate(this);
         ScrollView sv = new ScrollView(this);
         sv.setFitsSystemWindows(true);
-        sv.setBackgroundColor(0xFF0E102C);
+        sv.setBackgroundColor(BACK);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20), dp(24), dp(20), dp(32));
         sv.addView(root);
         text("Rückdisplay", 28, Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
         status = text("", 15, 0xFFC9CEEB);
-        shizuku = button("", 0xFF3B4BC8, new Runnable() { public void run() { onShizuku(); }});
-        setup = button("Dauerhaft einrichten", 0xFF3B4BC8, new Runnable() { public void run() { onSetup(); }});
+        shizuku = button("", BLUE, new Runnable() { public void run() { onShizuku(); }});
+        setup = button("Dauerhaft einrichten", BLUE, new Runnable() { public void run() { onSetup(); }});
 
-        start = button("", 0xFF7A4BE0, new Runnable() { public void run() { show(); }});
-        stop = button("Stoppen", 0xFF2A2F5E, new Runnable() { public void run() {
+        start = button("", PURPLE, new Runnable() { public void run() { show(); }});
+        stop = button("Stoppen", CALM, new Runnable() { public void run() {
             startService(new Intent(MainActivity.this, KeeperService.class).setAction(KeeperService.STOP));
             App.MAIN.postDelayed(new Runnable() { public void run() { refresh(); }}, 500);
         }});
 
+        boolean cards = Inbox.built(this);
+        if (cards) {
+            head("Musik und Hinweise");
+            inboxInfo = text("", 14, 0xFFC9CEEB);
+            inbox = button("Zugriff erlauben", BLUE, new Runnable() { public void run() { onInbox(); }});
+            check("Musik zeigen und steuern", "music", true);
+            check("Anrufe, Timer und Navigation zeigen", "live", true);
+            check("Neue Nachrichten kurz zeigen (App und Absender)", "messages", true);
+            check("Auch den Text der Nachrichten zeigen", "messagetext", false);
+        }
+
         head("Eigener Ordner");
         folderInfo = text("", 14, 0xFFC9CEEB);
-        folderPick = button("", 0xFF2A2F5E, new Runnable() { public void run() { pickFolder(); }});
-        folderRead = button("Neu einlesen", 0xFF2A2F5E, new Runnable() { public void run() { readFolder(false); }});
-        folderOff = button("Ordner entfernen", 0xFF2A2F5E, new Runnable() { public void run() { forgetFolder(); }});
+        folderPick = button("", CALM, new Runnable() { public void run() { pickFolder(); }});
+        folderRead = button("Neu einlesen", CALM, new Runnable() { public void run() { readFolder(false); }});
+        folderOff = button("Ordner entfernen", CALM, new Runnable() { public void run() { forgetFolder(); }});
 
         head("Hauptscreen wählen");
         busy = text("", 14, 0xFFFFD27A);
@@ -79,27 +90,28 @@ public class MainActivity extends Activity {
         gallery.setOrientation(LinearLayout.VERTICAL);
         root.addView(gallery);
         text("Auf dem Rückdisplay:\n•  lange drücken: Hauptscreen wählen\n•  einmal tippen: jedes Mal eine andere Reaktion\n•  doppelt tippen: Display aus oder an\n•  seitlich wischen: Kamera\n"
-                + "•  nach oben wischen: Xiaomi-Anzeige mit allen Karten\nDanach kommt dein Hauptscreen zurück, sobald das Rückdisplay dunkel wird. "
+                + "•  nach oben wischen: Xiaomi-Anzeige mit allen Karten\n" + (cards ? "•  auf die Musikkarte tippen: große Steuerung\n" : "") + "Danach kommt dein Hauptscreen zurück, sobald das Rückdisplay dunkel wird. "
                 + "Ist es dunkel, erst doppelt darauf tippen.", 14, 0xFF9AA0CC);
 
+        head("Uhr und Datum");
+        button("Schrift, Farbe und Größe wählen", PURPLE, new Runnable() { public void run() { startActivity(new Intent(MainActivity.this, ClockActivity.class)); }});
+
         head("Einstellungen");
-        check("Uhrzeit und Datum zeigen", "clock", true);
-        check("Uhr auch im gedimmten Zustand zeigen", "aod", true);
         check("Rückdisplay anlassen (braucht mehr Akku)", "lit", false);
         check("Nach einem Neustart von selbst starten", "auto", true);
         check("Bildschirm füllen (sonst mit Rand)", "fill", true);
         check("Kamerabereich aussparen", "cut", false);
         check("Videos mit anderem Player zeigen (falls sie schwarz bleiben)", "player", false);
-        rotate = button("", 0xFF2A2F5E, new Runnable() { public void run() {
+        rotate = button("", CALM, new Runnable() { public void run() {
             App.prefs(MainActivity.this).edit().putInt("rot", (App.rotation(MainActivity.this) + 90) % 360).apply();
             changed();
         }});
-        button("Vorschau auf diesem Display", 0xFF2A2F5E, new Runnable() { public void run() { startActivity(new Intent(MainActivity.this, PreviewActivity.class)); }});
-        old = button("KI-Hintergrund von Version 1.3 zurücksetzen", 0xFF2A2F5E, new Runnable() { public void run() { restore(); }});
+        button("Vorschau auf diesem Display", CALM, new Runnable() { public void run() { startActivity(new Intent(MainActivity.this, PreviewActivity.class)); }});
+        old = button("KI-Hintergrund von Version 1.3 zurücksetzen", CALM, new Runnable() { public void run() { restore(); }});
 
         head("Protokoll");
-        button("Protokoll kopieren", 0xFF2A2F5E, new Runnable() { public void run() { copyLog(); }});
-        button("Protokoll leeren", 0xFF2A2F5E, new Runnable() { public void run() {
+        button("Protokoll kopieren", CALM, new Runnable() { public void run() { copyLog(); }});
+        button("Protokoll leeren", CALM, new Runnable() { public void run() {
             App.clearLog();
             refresh();
             Toast.makeText(MainActivity.this, "Protokoll geleert", Toast.LENGTH_SHORT).show();
@@ -115,39 +127,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private TextView text(String s, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(sp); t.setTextColor(color); t.setPadding(0, dp(4), 0, dp(6));
-        root.addView(t);
-        return t;
-    }
-    private void head(String s) {
-        TextView t = text(s, 18, Color.WHITE);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(22), 0, dp(4));
-    }
-    private Button button(String s, int color, final Runnable r) {
-        Button b = new Button(this);
-        b.setText(s); b.setAllCaps(false); b.setTextSize(16); b.setTextColor(Color.WHITE); b.setGravity(Gravity.CENTER);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color); g.setCornerRadius(dp(14));
-        b.setBackground(g);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(52));
-        p.topMargin = dp(8);
-        root.addView(b, p);
-        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); }});
-        return b;
-    }
-    private void check(String s, final String key, boolean def) {
-        CheckBox c = new CheckBox(this);
-        c.setText(s); c.setTextSize(15); c.setTextColor(0xFFE4E7FA); c.setMinHeight(dp(48));
-        c.setChecked(App.prefs(this).getBoolean(key, def));
-        c.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton v, boolean on) {
-            App.prefs(MainActivity.this).edit().putBoolean(key, on).apply();
-            if (!key.equals("auto")) changed();
-        }});
-        root.addView(c);
-    }
+    @Override void changed(String key) { if (!key.equals("auto")) changed(); }
 
     /** Zuerst das Feld für eigene Dateien, dann alle Hauptscreens als Karten in zwei Spalten. */
     private void fillGallery() {
@@ -158,7 +138,9 @@ public class MainActivity extends Activity {
         LinearLayout row = null;
         for (int i = 0; i <= all.size(); i++) {
             final Scene s = i > 0 ? all.get(i - 1) : null;
-            LinearLayout card = Cards.card(this, s == null ? null : s.preview(this), s == null ? "Eigenes Video oder Bild" : s.title,
+            ImageView picture = s == null ? null : new ImageView(this);
+            if (s != null) Thumbs.into(picture, s);
+            LinearLayout card = Cards.card(this, picture, s == null ? "Eigenes Video oder Bild" : s.title,
                     s != null && s.id.equals(now), w, dp(14), dp(14), dp(3));
             card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
                 if (s == null) { pick(); return; }
@@ -193,25 +175,31 @@ public class MainActivity extends Activity {
                 }}).setNegativeButton("Abbrechen", null).show();
     }
 
-    @Override protected void onStart() { super.onStart(); visible = true; }
-    @Override protected void onStop() { super.onStop(); visible = false; }
+    @Override protected void onStop() { super.onStop(); Thumbs.trim(); }
     @Override protected void onResume() {
         super.onResume();
-        Runnable r = new Runnable() { public void run() { refresh(); }};
-        Shell.stateListener = r;
-        App.logListener = r;
+        Shell.stateListener = soon;
+        App.logListener = soon;
         onScene = new Runnable() { public void run() { fillGallery(); }};
         Folder.onProgress = new Runnable() { public void run() { showBusy(Folder.progress); }};
         showBusy(Folder.progress);
         fillGallery();
         refresh();
+        if (asked && Inbox.allowed(this)) { asked = false; changed(); }
         readFolder(true);
     }
-    @Override protected void onPause() { super.onPause(); Shell.stateListener = null; App.logListener = null; onScene = null; Folder.onProgress = null; }
+    @Override protected void onPause() {
+        super.onPause();
+        Shell.stateListener = null; App.logListener = null; onScene = null; Folder.onProgress = null;
+        App.MAIN.removeCallbacks(refresh);
+        due = false;
+    }
 
     private void showBusy(String s) { busy.setText(s); busy.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE); }
+    /** Kommt eine Antwort aus dem Hintergrund, kann diese Seite schon zu sein (geschlossen, gedreht). Ein Dialog stürzt dann ab. */
+    private boolean gone() { return isFinishing() || isDestroyed(); }
     private void say(String title, String message) {
-        if (!isFinishing()) new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK", null).show();
+        if (!gone()) new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK", null).show();
     }
 
     // Eigener Ordner
@@ -226,7 +214,7 @@ public class MainActivity extends Activity {
     private void readFolder(final boolean quiet) {
         Folder.sync(this, quiet, new Folder.Done() { public void done(boolean changed, String problem) {
             refresh();
-            if (changed) { fillGallery(); if (Scene.current(MainActivity.this).folder) changed(); }
+            if (changed) { if (onScene != null) onScene.run(); if (Scene.current(MainActivity.this).folder) changed(); }
             if (problem != null && !quiet) say("Ordner lässt sich nicht lesen", problem);
             else if (!quiet) Toast.makeText(MainActivity.this, Folder.scenes(MainActivity.this).size() + " Szenen im Ordner", Toast.LENGTH_SHORT).show();
         }});
@@ -246,11 +234,17 @@ public class MainActivity extends Activity {
         boolean ready = Shell.ready(), con = Shell.connected(), rear = App.rear(this) != null, set = isSetUp();
         boolean installed = getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api") != null;
         status.setText((rear ? "✓ Rückdisplay gefunden" : "✗ Kein Rückdisplay gefunden") + "\n"
-                + (ready ? "✓ Shizuku bereit" : con ? "○ Shizuku läuft, Zugriff fehlt noch" : "○ Shizuku läuft nicht, es wird ohne versucht")
+                + (ready ? "✓ Shizuku bereit" : con ? "○ Shizuku läuft, Zugriff fehlt noch" : "○ Shizuku läuft nicht, es geht auch ohne")
                 + (set ? "\n✓ Dauerhaft eingerichtet" : "\n○ Noch nicht dauerhaft eingerichtet"));
         shizuku.setVisibility(!ready && (con || installed) ? View.VISIBLE : View.GONE);
         shizuku.setText(con ? "Shizuku-Zugriff erlauben" : "Shizuku öffnen");
         setup.setVisibility(set ? View.GONE : View.VISIBLE);
+        if (inbox != null) {
+            boolean listens = Inbox.allowed(this);
+            inboxInfo.setText(listens ? "✓ Zugriff erlaubt. Läuft Musik, erscheint hinten eine Karte mit Cover und Tasten. Antippen vergrößert sie."
+                    : "Zeigt über der Animation, was gerade läuft (Spotify und andere), dazu Anrufe, Timer, Navigation und neue Nachrichten. Dafür braucht die App den Zugriff auf Mitteilungen.");
+            inbox.setVisibility(listens ? View.GONE : View.VISIBLE);
+        }
         rotate.setText("Drehen (jetzt " + App.rotation(this) + "°)");
         start.setText(KeeperService.running() ? "Neu starten" : "Auf Rückdisplay zeigen");
         start.setEnabled(rear);
@@ -310,7 +304,42 @@ public class MainActivity extends Activity {
                 }}).setNegativeButton("Abbrechen", null).show();
     }
 
+    // Musik und Hinweise
+
+    private void onInbox() {
+        new AlertDialog.Builder(this).setTitle("Zugriff auf Mitteilungen")
+                .setMessage("Android gibt Titel und Tasten anderer Musik-Apps nur mit dieser Erlaubnis heraus. Die App kann damit alle Mitteilungen auf dem Handy lesen.\n\n"
+                        + "Sie zeigt davon nur, was du hier anhakst, speichert nichts und kann nichts verschicken, denn sie hat keinen Internetzugriff.\n\n"
+                        + "Hinten kann jeder mitlesen. Von Nachrichten erscheinen deshalb nur App und Absender, außer du schaltest den Text ein.")
+                .setPositiveButton("Erlauben", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                    final ComponentName me = new ComponentName(MainActivity.this, Inbox.class);
+                    if (!Shell.ready()) { inboxByHand(me); return; }
+                    Shell.run(Commands.listen(me.flattenToString()), new Shell.Result() { public void done(boolean ok, String r) {
+                        boolean on = Inbox.allowed(MainActivity.this);
+                        App.log("Zugriff auf Mitteilungen: " + (on ? "ok" : "nein, " + Shell.shorten(r)));
+                        if (!on) { inboxByHand(me); return; }
+                        Toast.makeText(MainActivity.this, "Erlaubt", Toast.LENGTH_SHORT).show();
+                        changed();
+                    }});
+                }}).setNegativeButton("Abbrechen", null).show();
+    }
+
+    private void inboxByHand(final ComponentName me) {
+        if (gone()) return;
+        new AlertDialog.Builder(this).setTitle("In den Einstellungen erlauben")
+                .setMessage("Schalte auf der nächsten Seite „Rückdisplay“ ein.\n\nMeldet Android „Eingeschränkte Einstellung“: Öffne Einstellungen, Apps, Rückdisplay, tippe oben rechts auf die drei Punkte und dann auf „Eingeschränkte Einstellungen zulassen“. Danach klappt es.")
+                .setPositiveButton("Weiter", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                    asked = true;
+                    try { startActivity(new Intent("android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS").putExtra("android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME", me.flattenToString())); }
+                    catch (Exception e) {
+                        try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+                        catch (Exception e2) { App.log("Einstellungsseite: " + e2); say("Das ging nicht", "Bitte suche in den Einstellungen nach „Benachrichtigungszugriff“."); }
+                    }
+                }}).setNegativeButton("Abbrechen", null).show();
+    }
+
     private void setupByHand() {
+        if (gone()) return;
         final String self = "package:" + getPackageName();
         final Intent[] pages = {
             new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse(self)),
@@ -332,7 +361,7 @@ public class MainActivity extends Activity {
 
     private void copyLog() {
         final String s = Build.MODEL + ", Android " + Build.VERSION.RELEASE + ", " + Build.VERSION.INCREMENTAL + ", App " + VERSION
-                + "\nErlaubt: " + Settings.canDrawOverlays(this) + " " + allowed(10021) + " " + allowed(10008) + "\n" + App.logText();
+                + "\nErlaubt: " + Settings.canDrawOverlays(this) + " " + allowed(10021) + " " + allowed(10008) + (Inbox.built(this) ? ", Mitteilungen " + Inbox.allowed(this) : ", ohne Musikkarte") + "\n" + App.logText();
         if (!Shell.ready()) { clip(s); return; }
         Toast.makeText(this, "Einen Moment ...", Toast.LENGTH_SHORT).show();
         Shell.run(Commands.look(), 15000, new Shell.Result() { public void done(boolean ok, String r) { clip(s + "\n" + (r.length() > 14000 ? r.substring(0, 14000) : r)); }});
@@ -395,7 +424,7 @@ public class MainActivity extends Activity {
                 if (bad.length() > 0) say("Das ging nicht", bad.toString());
                 if (s == null) { refresh(); return; }
                 Scene.select(MainActivity.this, s);
-                fillGallery();
+                if (onScene != null) onScene.run(); // die Seite, die jetzt offen ist: Nach dem Drehen ist es eine neue
                 changed();
             }});
         }}.start();

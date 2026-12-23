@@ -38,9 +38,10 @@ final class Shell {
     static void onBinder(final IBinder binder, String pkg) {
         IShizukuService old = service;
         if (old != null && old.asBinder().pingBinder()) return;
-        IShizukuService s = IShizukuService.Stub.asInterface(binder);
+        final IShizukuService s = IShizukuService.Stub.asInterface(binder);
         try {
             binder.linkToDeath(new IBinder.DeathRecipient() { public void binderDied() {
+                if (service != s) return; // gehört zu einer früheren Verbindung, Shizuku läuft schon wieder
                 service = null; granted = false;
                 App.log("Shizuku wurde beendet");
                 changed();
@@ -62,7 +63,8 @@ final class Shell {
         }});
     }
 
-    static boolean connected() { IShizukuService s = service; return s != null && s.asBinder().pingBinder(); }
+    /** Wird vom Hauptthread sehr oft gefragt, daher ohne Rückfrage beim anderen Prozess. Endet der, meldet sich binderDied. */
+    static boolean connected() { IShizukuService s = service; return s != null && s.asBinder().isBinderAlive(); }
     static boolean ready() { return connected() && granted; }
 
     static void requestPermission() {
@@ -77,26 +79,27 @@ final class Shell {
         EXEC.execute(new Runnable() { public void run() {
             boolean ok = false;
             String out;
+            Runnable kill = null;
             try {
                 if (!ready()) throw new IllegalStateException("Shizuku nicht bereit");
                 final IRemoteProcess p = service.newProcess(new String[]{"sh", "-c", cmd + " 2>&1"}, null, null);
-                Runnable kill = new Runnable() { public void run() {
+                kill = new Runnable() { public void run() {
                     try { p.destroy(); } catch (Throwable ignored) {}
                 }};
                 App.MAIN.postDelayed(kill, timeout);
                 ByteArrayOutputStream b = new ByteArrayOutputStream();
                 InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(p.getInputStream());
-                byte[] buf = new byte[4096];
-                int n;
-                while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-                in.close();
+                try {
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                } finally { in.close(); }
                 int code = p.waitFor();
-                App.MAIN.removeCallbacks(kill);
                 out = b.toString("UTF-8").trim();
                 ok = code == 0 && !out.contains("Error") && !out.contains("Exception");
             } catch (Throwable t) {
                 out = t.toString();
-            }
+            } finally { if (kill != null) App.MAIN.removeCallbacks(kill); }
             final boolean fok = ok;
             final String fout = out;
             App.MAIN.post(new Runnable() { public void run() { r.done(fok, fout); }});

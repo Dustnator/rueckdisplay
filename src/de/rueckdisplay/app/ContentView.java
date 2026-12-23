@@ -6,12 +6,14 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
 import android.media.MediaPlayer;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
@@ -29,10 +31,19 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     private WebView web;
     private TextureView tex;
     private MediaPlayer player;
-    private boolean prepared, playing = true;
+    private boolean prepared, held, playing = true;
     private ClockView clock, night;
+    private Look look;
+    private Backdrop backdrop;
+    private Overlay cards;
     private TextView note;
-    private int frames;
+    private int frames, crashes;
+    private long crashedAt = -100000;
+    private final Runnable again = new Runnable() { public void run() {
+        if (web != null) return;
+        openPage();
+        if (!playing) web.onPause();
+    }};
 
     ContentView(Context c, Scene s) {
         super(c);
@@ -40,19 +51,55 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
         setBackgroundColor(Color.BLACK);
         stage = new FrameLayout(c);
         addView(stage);
-        String kind = s.kind;
-        File f = s.media(c);
-        if (kind.equals("video") && App.prefs(c).getBoolean("player", false)) startPlayer();
-        else openPage(c, kind, f);
-        if (App.clock(c) && !s.noClock) {
-            clock = new ClockView(c, s.clockTop, rot, App.avoidCamera(c), false, true);
-            stage.addView(clock, new FrameLayout.LayoutParams(-1, -1));
+        if (s.kind.equals("video") && App.prefs(c).getBoolean("player", false)) startPlayer();
+        else openPage();
+        if ((App.music(c) || App.live(c) || App.messages(c)) && Inbox.allowed(c)) {
+            cards = new Overlay(c, s.clockTop, rot, App.avoidCamera(c), new Overlay.Host() {
+                @Override public void lines() {
+                    if (night == null || !App.aod(getContext())) return;
+                    night.lines(cards.lines());
+                    RearActivity.fresh(ContentView.this);
+                }
+                @Override public void big(float k) { if (clock != null) clock.tight(k); }
+            });
+            stage.addView(cards, new FrameLayout.LayoutParams(-1, -1));
         }
+        restyle();
+    }
+
+    /** Uhr nach den Einstellungen aufbauen. Die Animation läuft dabei weiter. */
+    void restyle() {
+        Context c = getContext();
+        look = Look.of(c);
+        boolean top = look.top(scene.clockTop);
+        if (backdrop != null) backdrop.run(false);
+        backdrop = null;
+        if (clock != null) stage.removeView(clock);
+        clock = null;
+        if (App.clock(c) && !scene.noClock) {
+            clock = new ClockView(c, look, top, rot, App.avoidCamera(c), false, true);
+            stage.addView(clock, web != null || tex != null ? 1 : 0, new FrameLayout.LayoutParams(-1, -1)); // über der Animation, unter den Karten
+            if (look.auto()) {
+                backdrop = new Backdrop(this, stage, clock);
+                backdrop.start(scene);
+                backdrop.hold(held);
+                backdrop.run(playing && isAttachedToWindow());
+            }
+        }
+        if (cards != null) cards.clockTop(top);
+        if (night != null) { dim(false); dim(true); }
+    }
+    /** Die Auswahl liegt darüber: so lange nicht nach dem Hintergrund schauen. */
+    void hold(boolean on) {
+        held = on;
+        if (backdrop != null) backdrop.hold(on);
     }
 
     /** Animationen, Bilder und Videos laufen als Webseite. */
-    private void openPage(Context c, String kind, File f) {
-        web = new WebView(c);
+    private void openPage() {
+        String kind = scene.kind;
+        File f = scene.media(getContext());
+        web = new WebView(getContext());
         web.setBackgroundColor(Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowFileAccess(true);
@@ -62,7 +109,7 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         // Wichtig: ohne MATCH_PARENT rechnet WebView mit Seitenhöhe 0 und bleibt schwarz.
-        stage.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        stage.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
         web.setHapticFeedbackEnabled(false); // langes Drücken öffnet die Auswahl, kein Menü der Webseite
         web.setOnLongClickListener(new OnLongClickListener() { public boolean onLongClick(View v) { return true; }});
         web.setWebChromeClient(new WebChromeClient() {
@@ -88,10 +135,29 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
                 }}, 600);
             }
             @Override public void onReceivedError(WebView v, int code, String d, String url) { App.log("Ladefehler: " + d); }
+            /** Ab Android 8, daher ohne @Override. Ohne diese Antwort beendet Android die ganze App, wenn der Browser abstürzt. */
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                if (v == web) crashed(d.didCrash());
+                return true;
+            }
         });
         if (kind.equals("image") || kind.equals("video"))
             web.loadDataWithBaseURL("file://" + Pages.encode(f.getParent()) + "/", kind.equals("image") ? Pages.image(f.getName(), fill) : Pages.video(f.getName(), fill), "text/html", "utf-8", null);
         else web.loadUrl(kind.equals("builtin") ? "file:///android_asset/" + scene.file : "file://" + Pages.encode(f.getPath()));
+    }
+
+    /** Der Browser rechnet in einem eigenen Prozess, und der ist gerade zu Ende gegangen: neu laden, aber nicht endlos. */
+    private void crashed(boolean crash) {
+        App.log("Animation " + (crash ? "abgestürzt" : "vom System beendet, Speicher war knapp"));
+        stage.removeView(web);
+        web.destroy();
+        web = null;
+        long now = SystemClock.elapsedRealtime();
+        crashes = now - crashedAt < 60000 ? crashes + 1 : 1;
+        crashedAt = now;
+        if (scene.kind.equals("video") && crash) startPlayer();
+        else if (crashes <= 3) App.MAIN.postDelayed(again, playing ? 1000 : 20000); // im Dunkeln eilt es nicht, spätestens beim Einschalten
+        else failed("stürzt immer wieder ab");
     }
 
     /** Der Browser spielt das Video nicht: mit Androids eigenem Player versuchen. */
@@ -117,10 +183,11 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     /** Beide Wege gingen nicht: sagen statt schwarz bleiben. */
     private void failed(String why) {
         removeCallbacks(noPicture);
-        App.log("Video lässt sich nicht abspielen (" + why + "): " + scene.file);
+        boolean film = scene.kind.equals("video");
+        App.log((film ? "Video lässt sich nicht abspielen (" : "Szene lässt sich nicht zeigen (") + why + "): " + scene.file);
         if (note != null) return;
         note = new TextView(getContext());
-        note.setText("Dieses Video kann das Handy hier nicht abspielen.\nGrund: " + why);
+        note.setText((film ? "Dieses Video kann das Handy hier nicht abspielen." : "Diese Szene kann das Handy hier nicht zeigen.") + "\nGrund: " + why);
         note.setTextColor(Color.WHITE);
         note.setTextSize(15);
         note.setGravity(Gravity.CENTER);
@@ -192,6 +259,9 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
 
     void play(boolean on) {
         playing = on;
+        if (cards != null) cards.run(on);
+        if (backdrop != null) backdrop.run(on);
+        if (on && crashes > 0 && web == null && tex == null && note == null) { App.MAIN.removeCallbacks(again); again.run(); }
         if (web != null) {
             boolean film = scene.kind.equals("video");
             if (on) { web.onResume(); if (film) web.evaluateJavascript("window.run&&run(1)", null); }
@@ -203,7 +273,8 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     /** Das Display ist gedimmt: Schwarz mit grauer Uhr über alles legen. Beim Einschalten wieder weg. */
     void dim(boolean on) {
         if (on && night == null) {
-            night = new ClockView(getContext(), scene.clockTop, rot, App.avoidCamera(getContext()), true, App.aod(getContext()));
+            night = new ClockView(getContext(), look, look.top(scene.clockTop), rot, App.avoidCamera(getContext()), true, App.aod(getContext()));
+            if (cards != null) night.lines(cards.lines());
             stage.addView(night, new FrameLayout.LayoutParams(-1, -1));
         } else if (!on && night != null) {
             stage.removeView(night);
@@ -211,6 +282,7 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
         }
         refreshClock();
     }
+    void check() { if (cards != null) cards.check(); }
     void refreshClock() {
         if (clock != null) clock.refresh();
         if (night != null) night.refresh();
@@ -218,6 +290,8 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
 
     void close() {
         removeCallbacks(noPicture);
+        App.MAIN.removeCallbacks(again);
+        if (backdrop != null) backdrop.run(false);
         releasePlayer();
         if (web != null) { stage.removeView(web); web.destroy(); web = null; }
         else { stage.removeAllViews(); tex = null; }

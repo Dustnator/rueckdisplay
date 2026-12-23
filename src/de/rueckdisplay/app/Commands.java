@@ -14,6 +14,9 @@ final class Commands {
                 + "dumpsys deviceidle whitelist +" + pkg + "; appops get " + pkg + " 2>/dev/null | grep -E '100(08|21)'";
     }
 
+    /** Zugriff auf Mitteilungen nur für diese App. Ohne ihn gibt Android die Musik anderer Apps nicht heraus. */
+    static String listen(String component) { return "cmd notification allow_listener " + component; }
+
     /** Legt Originale zurück, die Version 1.3 beim Einbauen gesichert hat. */
     static String restore(String slots) {
         return "rm -f /data/local/tmp/rueckdisplay_guard; n=0; for b in '" + slots + "'/*/rearscreen.bak; do [ -f \"$b\" ] || continue; "

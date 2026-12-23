@@ -25,6 +25,10 @@ final class App {
     static boolean clock(Context c) { return prefs(c).getBoolean("clock", true); }
     static boolean aod(Context c) { return prefs(c).getBoolean("aod", true); }
     static boolean auto(Context c) { return prefs(c).getBoolean("auto", true); }
+    static boolean music(Context c) { return prefs(c).getBoolean("music", true); }
+    static boolean live(Context c) { return prefs(c).getBoolean("live", true); }
+    static boolean messages(Context c) { return prefs(c).getBoolean("messages", true); }
+    static boolean messageText(Context c) { return prefs(c).getBoolean("messagetext", false); }
 
     static void log(final String s) {
         MAIN.post(new Runnable() { public void run() {

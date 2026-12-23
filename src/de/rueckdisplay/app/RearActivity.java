@@ -63,8 +63,7 @@ public class RearActivity extends Activity {
         int id = getWindowManager().getDefaultDisplay().getDisplayId();
         if (id == Display.DEFAULT_DISPLAY) { // nur auf dem Weg nach hinten
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
-            App.MAIN.postDelayed(stranded, 4000);
-            KeeperService.onOpenedOnMain(getTaskId());
+            if (KeeperService.onOpenedOnMain(getTaskId())) App.MAIN.postDelayed(stranded, 2500); else finish();
             return;
         }
         if (getIntent().getBooleanExtra("wake", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
@@ -88,7 +87,19 @@ public class RearActivity extends Activity {
     private int rearState() { return getWindowManager().getDefaultDisplay().getState(); }
 
     /** Volle Minute, während die Uhr auf dem gedimmten Display steht. */
-    static void minute() { if (current != null && current.onRear()) current.dimmer.minute(); }
+    static void minute() {
+        if (current == null || !current.onRear()) return;
+        current.view.check();
+        current.dimmer.minute();
+    }
+    /** Aussehen der Uhr geändert: nur sie neu aufbauen, die Animation läuft weiter. */
+    static void restyle() {
+        if (current == null || !current.onRear()) return;
+        current.view.restyle();
+        current.dimmer.fresh();
+    }
+    /** Auf dem gedimmten Display hat sich eine Zeile geändert. */
+    static void fresh(ContentView v) { if (current != null && current.onRear() && current.view == v) current.dimmer.fresh(); }
 
     /**
      * Bringt ein neues Bild auf das gedimmte Display. Im Tiefschlaf nimmt es keine an. Solange diese Sperre
@@ -167,6 +178,7 @@ public class RearActivity extends Activity {
         });
         if (turned) picker.setRotation(180);
         root.addView(picker, new FrameLayout.LayoutParams(-1, -1));
+        view.hold(true);
         picker.setAlpha(0);
         picker.animate().alpha(1).setDuration(160);
         Folder.sync(this, true, new Folder.Done() { public void done(boolean changed, String problem) {
@@ -179,6 +191,7 @@ public class RearActivity extends Activity {
         final Picker p = picker;
         if (p == null) return;
         picker = null;
+        view.hold(false);
         p.stop();
         p.animate().alpha(0).setDuration(200).withEndAction(new Runnable() { public void run() { root.removeView(p); }});
     }
@@ -218,7 +231,7 @@ public class RearActivity extends Activity {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
             x0 = e.getX(); y0 = e.getY(); t0 = e.getEventTime(); oneFinger = true; eaten = false;
-            if (view != null) dimmer.touched(rearState());
+            if (view != null) { dimmer.touched(rearState()); KeeperService.onTouched(); }
             if (picker == null && view != null) App.MAIN.postDelayed(longPress, 480);
         } else if (a == MotionEvent.ACTION_POINTER_DOWN) oneFinger = false;
         if (a != MotionEvent.ACTION_DOWN && (a != MotionEvent.ACTION_MOVE || Math.abs(e.getX() - x0) > 26 || Math.abs(e.getY() - y0) > 26))

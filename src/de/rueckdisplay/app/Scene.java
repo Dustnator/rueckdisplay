@@ -61,7 +61,7 @@ final class Scene {
         App.log("Hauptscreen: " + s.title);
     }
 
-    static Scene add(Context c, String id, String kind, String title, String file) {
+    static synchronized Scene add(Context c, String id, String kind, String title, String file) { // läuft im Hintergrund, während vorn vielleicht gerade etwas entfernt wird
         Scene s = new Scene(id, kind, title, file, false);
         List<Scene> l = owned(c);
         l.add(s);
@@ -69,7 +69,7 @@ final class Scene {
         return s;
     }
 
-    static void remove(Context c, Scene gone) {
+    static synchronized void remove(Context c, Scene gone) {
         List<Scene> l = new ArrayList<Scene>();
         for (Scene s : owned(c)) if (!s.id.equals(gone.id)) l.add(s);
         save(c, l);
@@ -98,7 +98,7 @@ final class Scene {
     }
 
     /** Übernimmt die Auswahl aus Version 1.0 bis 1.3. */
-    static void migrate(Context c) {
+    static synchronized void migrate(Context c) {
         SharedPreferences p = App.prefs(c);
         // Videos aus Version 1.0 bis 1.7 liegen ohne richtige Endung da. Damit tut sich der Browser schwer.
         List<Scene> l = owned(c), fixed = new ArrayList<Scene>();

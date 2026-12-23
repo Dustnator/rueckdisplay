@@ -30,7 +30,7 @@ final class Folder {
     private static final String DIR = "ordner", PREV = "vorschau";
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor();
     private static volatile boolean busy;
-    private static long last = -100000;
+    private static volatile long last = -100000;
     static volatile String progress = "";
     static Runnable onProgress;
 
@@ -40,21 +40,34 @@ final class Folder {
     static void choose(Context c, Uri tree) {
         c.getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         String id = DocumentsContract.getTreeDocumentId(tree), n = id.substring(Math.max(id.lastIndexOf('/'), id.lastIndexOf(':')) + 1);
-        App.prefs(c).edit().putString("folder", tree.toString()).putString("folderName", n.isEmpty() ? "Ordner" : n).putString("dir", "{}").commit();
+        App.prefs(c).edit().putString("folder", tree.toString()).putString("folderName", n.isEmpty() ? "Ordner" : n).putString("dir", "{}").apply();
         App.log("Ordner gewählt: " + n);
         last = -100000;
     }
 
-    static void forget(final Context c) {
+    static void forget(Context context) {
+        final Context c = context.getApplicationContext();
         try { c.getContentResolver().releasePersistableUriPermission(Uri.parse(App.prefs(c).getString("folder", "")), Intent.FLAG_GRANT_READ_URI_PERMISSION); }
         catch (Exception ignored) {}
-        App.prefs(c).edit().remove("folder").remove("folderName").remove("dir").commit();
-        EXEC.execute(new Runnable() { public void run() { wipe(new File(c.getFilesDir(), DIR)); wipe(new File(c.getFilesDir(), PREV)); }});
+        App.prefs(c).edit().remove("folder").remove("folderName").remove("dir").apply();
+        EXEC.execute(new Runnable() { public void run() {
+            if (chosen(c)) return; // schon ein neuer gewählt, dessen Einlesen räumt auf
+            App.prefs(c).edit().remove("dir").commit(); // falls eben noch eingelesen wurde
+            wipe(new File(c.getFilesDir(), DIR));
+            wipe(new File(c.getFilesDir(), PREV));
+        }});
         App.log("Ordner entfernt");
     }
 
-    private static JSONObject index(Context c) {
-        try { return new JSONObject(App.prefs(c).getString("dir", "{}")); } catch (Exception e) { return new JSONObject(); }
+    private static String parsed = "";
+    private static JSONObject index = new JSONObject();
+    /** Was eingelesen ist, nur zum Lesen. Wird sehr oft gebraucht, daher nur nach Änderungen neu zerlegen. */
+    private static synchronized JSONObject index(Context c) {
+        String s = App.prefs(c).getString("dir", "{}");
+        if (s.equals(parsed)) return index;
+        try { index = new JSONObject(s); } catch (Exception e) { index = new JSONObject(); }
+        parsed = s;
+        return index;
     }
 
     static List<Scene> scenes(Context c) {
@@ -112,7 +125,8 @@ final class Folder {
     }
 
     private static boolean read(Context c) throws Exception {
-        Uri tree = Uri.parse(App.prefs(c).getString("folder", ""));
+        String folder = App.prefs(c).getString("folder", "");
+        Uri tree = Uri.parse(folder);
         say("Ordner wird gelesen ...");
         List<Mirror.Entry> all = new ArrayList<Mirror.Entry>();
         list(c, tree, DocumentsContract.getTreeDocumentId(tree), "", 0, all);
@@ -122,7 +136,7 @@ final class Folder {
         prev.mkdirs();
         JSONObject old = index(c), stamps = old.optJSONObject("files"), now = new JSONObject();
         if (stamps == null) stamps = new JSONObject();
-        Set<String> fresh = new HashSet<String>(), keep = new HashSet<String>(), failed = new HashSet<String>();
+        Set<String> fresh = new HashSet<String>(), keep = new HashSet<String>(), failed = new HashSet<String>(), pictures = new HashSet<String>();
         int n = 0;
         for (Mirror.Entry e : m.files) {
             n++;
@@ -160,13 +174,17 @@ final class Folder {
                 else if (at > 0) write(pic, Base64.decode(data.substring(at + 7), Base64.DEFAULT));
                 else Pictures.make(i.kind, new File(base, file), title, pic);
             }
+            pictures.add(pic.getName());
             scenes.put(new JSONObject().put("path", i.path).put("kind", i.kind).put("title", title).put("file", file).put("top", clock.equals("oben")).put("clock", clock));
         }
+        if (!folder.equals(App.prefs(c).getString("folder", ""))) return false; // inzwischen entfernt oder ein anderer gewählt
         boolean gone = false;
         for (Iterator<String> it = stamps.keys(); it.hasNext();) { String k = it.next(); if (!keep.contains(k)) { gone = true; } }
         clean(base, "", keep);
+        clean(prev, "", pictures);
         JSONObject next = new JSONObject().put("files", now).put("scenes", scenes).put("left", m.left);
         App.prefs(c).edit().putString("dir", next.toString()).commit();
+        if (!fresh.isEmpty() || gone) Thumbs.stale();
         if (!fresh.isEmpty() || gone) App.log("Ordner eingelesen: " + scenes.length() + " Szenen, " + fresh.size() + " neu oder geändert" + (m.left > 0 ? ", " + m.left + " ältere weggelassen" : ""));
         return !fresh.isEmpty() || gone;
     }
@@ -186,6 +204,7 @@ final class Folder {
                 while ((n = in.read(b)) > 0) out.write(b, 0, n);
             } finally { out.close(); }
         } finally { in.close(); }
+        if (part.renameTo(to)) return; // ersetzt die alte Datei in einem Schritt, sie fehlt also nie
         to.delete();
         if (!part.renameTo(to)) throw new IOException("Umbenennen ging nicht");
     }

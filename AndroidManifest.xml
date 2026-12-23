@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.rueckdisplay.app"
-    android:versionCode="10" android:versionName="1.8.1">
+    android:versionCode="16" android:versionName="1.10">
   <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -13,6 +13,9 @@
     <package android:name="moe.shizuku.privileged.api"/>
     <package android:name="com.xiaomi.subscreencenter"/>
     <package android:name="com.android.camera"/>
+    <!-- Musik -->
+    <intent><action android:name="android.media.browse.MediaBrowserService"/></intent>
+    <!-- /Musik -->
   </queries>
   <application android:label="@string/app_name" android:icon="@mipmap/icon" android:allowBackup="false"
       android:hardwareAccelerated="true" android:theme="@android:style/Theme.Material.NoActionBar">
@@ -24,6 +27,7 @@
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity>
+    <activity android:name=".ClockActivity" android:exported="false"/>
     <activity android:name=".PreviewActivity" android:exported="false"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
     <activity android:name=".RearActivity" android:exported="true" android:excludeFromRecents="true"
@@ -32,6 +36,12 @@
       <meta-data android:name="miui.rear.policy" android:value="1"/>
     </activity>
     <service android:name=".KeeperService" android:exported="false"/>
+    <!-- Musik: Diesen Abschnitt baut build.sh nur mit dem Zusatz "musik" ein -->
+    <service android:name=".Inbox" android:label="Rückdisplay: Musik und Hinweise" android:exported="true"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+    </service>
+    <!-- /Musik -->
     <receiver android:name=".ClockReceiver" android:exported="false"/>
     <receiver android:name=".BootReceiver" android:exported="true">
       <intent-filter>
