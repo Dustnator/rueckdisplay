@@ -16,6 +16,7 @@ Eigene Animationen, Videos, Bilder und HTML-Szenen auf dem Rückdisplay des Xiao
 - Uhrzeit und Datum in 12 Stilen, dazu Größe, Datumsformat und Position. Die Farbe ist fest oder [passt sich dem Hintergrund an](#uhr-und-datum)
 - Eigene Videos, Bilder, GIFs und HTML-Szenen, einzeln oder aus einem ganzen Ordner
 - Auswahl direkt hinten durch langes Drücken
+- Deutsch und Englisch, oben rechts in der App umschaltbar
 - Optional: Start nach einem Neustart
 - Nur im [Selbstbau](#musikkarte-und-hinweise): Musikkarte mit Cover und Tasten, dazu Hinweise auf Anrufe, Timer und Nachrichten
 
@@ -78,24 +79,24 @@ In den Releases fehlt sie absichtlich: Android gibt Titel und Tasten anderer App
 ---
 
 ## English
-Custom animations, videos, images and HTML scenes on the rear display of the Xiaomi 18 Pro Max. **No root, no internet access, no USB debugging.** The app's interface is in German.
+Custom animations, videos, images and HTML scenes on the rear display of the Xiaomi 18 Pro Max. **No root, no internet access, no USB debugging.** The app speaks English and German: it follows your phone, and you can switch at the top right.
 
 > **Beta, use at your own risk.** Unofficial hobby project, not affiliated with Xiaomi or Shizuku. Code and animations were made with AI (Claude). Only tested on one Xiaomi 18 Pro Max (EU version).
 
 **Install**
 1. Install the APK from **Releases** and open it.
-2. Tap **Dauerhaft einrichten** (permanent setup) and allow all three items. Otherwise Xiaomi's clock may be back after the display turns off.
-3. Pick a scene, then tap **Auf Rückdisplay zeigen** (show on rear display).
+2. Tap **Set up permanently** and allow all three items. Otherwise Xiaomi's clock may be back after the display turns off.
+3. Pick a scene, then tap **Show on rear display**.
 
 [Shizuku](https://shizuku.rikka.app/) is not required. If it is running, the app handles step 2 for you and keeps Xiaomi's clock away completely.
 
-**Clock and date:** 12 styles, plus size, date format and position, all under **Uhr und Datum**. The color is fixed or follows the background (**Passend zum Hintergrund**). For that the app looks at a tiny picture of its own window every few seconds and stores none of it.
+**Clock and date:** 12 styles, plus size, date format and position, all under **Clock and date**. The color is fixed or follows the background (**Match the background**). For that the app looks at a tiny picture of its own window every few seconds and stores none of it.
 
 **Rear gestures:** long press = choose scene, tap = reaction, double tap = display off/on, swipe sideways = camera, swipe up = Xiaomi's own screen.
 
 **Known limits without Shizuku:** while you are using the main display, Xiaomi's clock may flash briefly when you look at the back. After a phone restart the scene returns by the second unlock at the latest.
 
-**Permissions:** no internet permission, no notification access. Shizuku, if present, is only used for fixed commands: showing the app or the camera on the rear display, turning that display on, setting permissions for this app itself, and reading system info for the local log.
+**Permissions:** no internet permission, no notification access. Shizuku, if present, is only used for fixed commands: showing the app or the camera on the rear display, turning that display on, setting permissions for this app itself, and reading system info for the local log. The log is written in German.
 
 **Build:** see the commands above. `./build.sh musik` adds a music card with cover and controls for Spotify and other players, plus calls, timers, navigation and new messages. It needs notification access, and Google Play Protect often blocks such APKs, so the releases leave it out. With that access an app could read all notifications; this one stores nothing, and messages show only app and sender unless you turn their text on.
 

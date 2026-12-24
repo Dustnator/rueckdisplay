@@ -85,18 +85,25 @@ public class KeeperService extends Service implements DisplayManager.DisplayList
         return App.auto(this) ? START_STICKY : START_NOT_STICKY;
     }
 
+    /** Sprache gewechselt: Die laufende Mitteilung bekommt den neuen Text. */
+    static void relabel() {
+        if (instance == null) return;
+        try { ((NotificationManager) instance.getSystemService(NOTIFICATION_SERVICE)).notify(1, instance.note()); }
+        catch (Throwable t) { App.log("Mitteilung: " + t); }
+    }
+
     private Notification note() {
         try { // Kanal-Klassen gibt es erst ab Android 8, daher per Reflection
             Class<?> ch = Class.forName("android.app.NotificationChannel");
-            Object channel = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance("run", "Rückdisplay aktiv", 2);
+            Object channel = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance("run", Lang.of("Rückdisplay aktiv", "Rear display active"), 2);
             NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(getSystemService(NOTIFICATION_SERVICE), channel);
             Notification.Builder b = Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(this, "run");
             int f = PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000; // FLAG_IMMUTABLE
-            return b.setSmallIcon(R.drawable.ic_note).setContentTitle("Rückdisplay ist aktiv").setOngoing(true)
-                    .setContentText("Hinten lange drücken: Hauptscreen wählen")
+            return b.setSmallIcon(R.drawable.ic_note).setContentTitle(Lang.of("Rückdisplay ist aktiv", "Rückdisplay is active")).setOngoing(true)
+                    .setContentText(Lang.of("Hinten lange drücken: Hauptscreen wählen", "Long press on the back: choose a scene"))
                     .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), f))
-                    .addAction(action("Xiaomi-Anzeige", XIAOMI_SCREEN, 2, f))
-                    .addAction(action("Stoppen", STOP, 1, f))
+                    .addAction(action(Lang.of("Xiaomi-Anzeige", "Xiaomi's screen"), XIAOMI_SCREEN, 2, f))
+                    .addAction(action(Lang.of("Stoppen", "Stop"), STOP, 1, f))
                     .build();
         } catch (Exception e) { throw new IllegalStateException(e); }
     }

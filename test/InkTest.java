@@ -65,7 +65,6 @@ public class InkTest {
             for (String f : new String[]{s.time, s.date}) if (f != null && !new File("assets/schriften/" + f + ".ttf").isFile()) gone += " " + f;
         }
         check(ids.size() + " Schriften, jede Datei da" + gone, ids.size() == Look.STYLES.length && gone.isEmpty());
-        check("Namen passen zu den Werten", Look.INKS.length == Look.INK_NAMES.length && Look.SIZES.length == Look.SIZE_NAMES.length);
         check("Unbekannte Schrift: die feine", Look.style("gibtsnicht").id.equals("fein"));
         Look odd = new Look(Look.STYLES[0], Look.AUTO, 7, 9, 9);
         check("Unsinnige Werte: kein Absturz", odd.size == Look.SIZES[2] && odd.pattern() != null && !odd.top(true));

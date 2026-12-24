@@ -35,12 +35,12 @@ final class Folder {
     static Runnable onProgress;
 
     static boolean chosen(Context c) { return App.prefs(c).contains("folder"); }
-    static String name(Context c) { return App.prefs(c).getString("folderName", "Ordner"); }
+    static String name(Context c) { return App.prefs(c).getString("folderName", Lang.of("Ordner", "Folder")); }
 
     static void choose(Context c, Uri tree) {
         c.getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         String id = DocumentsContract.getTreeDocumentId(tree), n = id.substring(Math.max(id.lastIndexOf('/'), id.lastIndexOf(':')) + 1);
-        App.prefs(c).edit().putString("folder", tree.toString()).putString("folderName", n.isEmpty() ? "Ordner" : n).putString("dir", "{}").apply();
+        App.prefs(c).edit().putString("folder", tree.toString()).putString("folderName", n.isEmpty() ? Lang.of("Ordner", "Folder") : n).putString("dir", "{}").apply();
         App.log("Ordner gewählt: " + n);
         last = -100000;
     }
@@ -92,7 +92,7 @@ final class Folder {
             boolean changed = false;
             String problem = null;
             try { changed = read(c); }
-            catch (SecurityException e) { problem = "Kein Zugriff mehr auf den Ordner. Bitte wähle ihn noch einmal aus."; }
+            catch (SecurityException e) { problem = Lang.of("Kein Zugriff mehr auf den Ordner. Bitte wähle ihn noch einmal aus.", "I no longer have access to the folder. Please choose it again."); }
             catch (Throwable t) { problem = t.getMessage() != null ? t.getMessage() : t.toString(); }
             last = SystemClock.elapsedRealtime();
             busy = false;
@@ -113,7 +113,7 @@ final class Folder {
         Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, doc);
         Cursor q = c.getContentResolver().query(kids, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null);
-        if (q == null) throw new IllegalStateException("Der Ordner lässt sich nicht lesen. Bitte wähle ihn noch einmal aus.");
+        if (q == null) throw new IllegalStateException(Lang.of("Der Ordner lässt sich nicht lesen. Bitte wähle ihn noch einmal aus.", "The folder can't be read. Please choose it again."));
         try {
             while (q.moveToNext() && out.size() < 20000) {
                 String id = q.getString(0), name = q.getString(1), mime = q.getString(2);
@@ -127,7 +127,7 @@ final class Folder {
     private static boolean read(Context c) throws Exception {
         String folder = App.prefs(c).getString("folder", "");
         Uri tree = Uri.parse(folder);
-        say("Ordner wird gelesen ...");
+        say(Lang.of("Ordner wird gelesen ...", "Reading the folder ..."));
         List<Mirror.Entry> all = new ArrayList<Mirror.Entry>();
         list(c, tree, DocumentsContract.getTreeDocumentId(tree), "", 0, all);
         Mirror m = new Mirror(all);
@@ -144,7 +144,7 @@ final class Folder {
             if (!f.getCanonicalPath().startsWith(base.getCanonicalPath() + File.separator)) continue;
             keep.add(e.path);
             if (!f.isFile() || !e.stamp().equals(stamps.optString(e.path))) {
-                say("Übernehme " + n + " von " + m.files.size() + ": " + e.path);
+                say(Lang.of("Übernehme " + n + " von ", "Adding " + n + " of ") + m.files.size() + ": " + e.path);
                 if (e.size > 0 && base.getUsableSpace() < e.size + 500L * 1024 * 1024) { failed.add(e.path); App.log("Zu wenig Speicher für " + e.path); continue; }
                 try { copy(c, DocumentsContract.buildDocumentUriUsingTree(tree, e.doc), f); fresh.add(e.path); }
                 catch (IOException x) { failed.add(e.path); App.log("Nicht lesbar: " + e.path + " (" + x.getMessage() + ")"); continue; }

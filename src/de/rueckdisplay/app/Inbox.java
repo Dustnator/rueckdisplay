@@ -106,8 +106,9 @@ public class Inbox extends NotificationListenerService {
             int print = (title + '\n' + text).hashCode();
             Bitmap picture = message && hideContent() ? null : picture(this, n.getLargeIcon()), icon = icon(s.getPackageName(), info);
             if (message) {
-                if (hideContent()) { title = app; text = "Neue Nachricht"; }
-                else if (!App.messageText(this)) text = app.equals(title) ? "Neue Nachricht" : app;
+                String news = Lang.of("Neue Nachricht", "New message");
+                if (hideContent()) { title = app; text = news; }
+                else if (!App.messageText(this)) text = app.equals(title) ? news : app;
             }
             if (title.isEmpty()) title = app;
             Notice b = new Notice(s.getKey(), kind, app, title, text, clock ? n.when : 0, x.getBoolean("android.chronometerCountDown"), picture, icon);

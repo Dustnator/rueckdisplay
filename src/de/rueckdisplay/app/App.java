@@ -1,5 +1,6 @@
 package de.rueckdisplay.app;
 
+import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.hardware.display.DisplayManager;
@@ -11,11 +12,13 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Gemeinsame Helfer: Einstellungen, Protokoll, Rückdisplay finden. */
-final class App {
+/** Gemeinsame Helfer: Einstellungen, Protokoll, Rückdisplay finden. Als Application steht damit auch die Sprache fest, bevor etwas zu sehen ist. */
+public final class App extends Application {
     static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final StringBuilder LOG = new StringBuilder();
     static Runnable logListener;
+
+    @Override public void onCreate() { super.onCreate(); Lang.use(prefs(this).getString("lang", "")); }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("s", Context.MODE_PRIVATE); }
     static int rotation(Context c) { return prefs(c).getInt("rot", 0); }
@@ -61,5 +64,4 @@ final class App {
         return fallback;
     }
 
-    private App() {}
 }

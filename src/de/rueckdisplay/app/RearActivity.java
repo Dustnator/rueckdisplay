@@ -139,7 +139,7 @@ public class RearActivity extends Activity {
         int n = App.prefs(this).getInt("hint", 0);
         if (n >= 3) return;
         App.prefs(this).edit().putInt("hint", n + 1).apply();
-        final TextView t = Cards.label(this, "Lange drücken: Hauptscreen wählen", 32);
+        final TextView t = Cards.label(this, Lang.of("Lange drücken: Hauptscreen wählen", "Long press: choose a scene"), 32);
         t.setPadding(36, 18, 36, 20);
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xCC10132E);

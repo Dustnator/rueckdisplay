@@ -25,6 +25,7 @@ abstract class Page extends Activity {
     /** Ein Schalter wurde umgelegt, der neue Wert ist schon gespeichert. */
     abstract void changed(String key);
 
+    static String t(String de, String en) { return Lang.of(de, en); }
     final int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     final TextView text(String s, int sp, int color) {

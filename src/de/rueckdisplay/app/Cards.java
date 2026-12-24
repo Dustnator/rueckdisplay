@@ -38,7 +38,7 @@ final class Cards {
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(0, text / 2, 0, 0);
         l.addView(t, new LinearLayout.LayoutParams(w, -2));
-        l.setContentDescription(title + (selected ? ", ausgewählt" : ""));
+        l.setContentDescription(title + (selected ? Lang.of(", ausgewählt", ", selected") : ""));
         return l;
     }
 

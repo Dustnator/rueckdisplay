@@ -35,7 +35,7 @@ final class Pictures {
     /** HEIC zeigt der Browser nicht an, also als JPEG ablegen. */
     static void toJpeg(File in, File out) throws IOException {
         Bitmap b = photo(in, 976, 596);
-        if (b == null) throw new IOException("Dieses Bildformat kann ich nicht lesen");
+        if (b == null) throw new IOException(Lang.of("Dieses Bildformat kann ich nicht lesen", "I can't read this image format"));
         FileOutputStream o = new FileOutputStream(out);
         try { b.compress(Bitmap.CompressFormat.JPEG, 92, o); } finally { o.close(); }
     }

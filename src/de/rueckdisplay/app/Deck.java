@@ -88,9 +88,9 @@ final class Deck {
         Collections.reverse(back);
         for (int kind : new int[]{Notice.CALL, Notice.MESSAGE, Notice.TIMER}) for (Notice n : back) {
             if (n.kind != kind || hidden.contains(n.key) || l.size() >= max) continue;
-            if (kind == Notice.CALL) l.add("Anruf: " + n.title);
+            if (kind == Notice.CALL) l.add(Lang.of("Anruf: ", "Call: ") + n.title);
             else if (kind == Notice.MESSAGE) l.add(n.title.equals(n.app) ? n.app : n.app + ": " + n.title);
-            else if (n.down && n.when > 0) l.add("Timer bis " + new java.text.SimpleDateFormat(endFormat, java.util.Locale.GERMANY).format(new java.util.Date(n.when)));
+            else if (n.down && n.when > 0) l.add(Lang.of("Timer bis ", "Timer until ") + new java.text.SimpleDateFormat(endFormat, Lang.locale()).format(new java.util.Date(n.when)));
         }
         return l;
     }

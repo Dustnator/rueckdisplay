@@ -7,6 +7,7 @@ public class CardTest {
     static Notice note(String key, int kind, String title, String text, long when) { Notice n = new Notice(key, kind, "WhatsApp", title, "", when, when > 0, null, null); n.print = (title + text).hashCode(); return n; }
     static int kind(String pkg, String category, int flags, int importance) { return Notice.kind(pkg, category, null, flags, false, false, false, importance); }
     public static void main(String[] a) {
+        Lang.use("de");
         check("Nachricht", kind("com.whatsapp", "msg", 0, 3) == Notice.MESSAGE && kind("com.shop", null, 0, 4) == Notice.MESSAGE);
         check("Stumm, Sammelzeile, dauerhaft, Werbung: nichts", kind("x", "msg", 0, 2) + kind("x", "msg", 512, 4) + kind("x", null, 2, 4) + kind("x", "service", 64, 4) + kind("x", "promo", 0, 4) == 0);
         check("Musik ist kein Hinweis", Notice.kind("com.spotify.music", "transport", "android.app.Notification$MediaStyle", 2, true, false, false, 3) == Notice.NONE);

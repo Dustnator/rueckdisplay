@@ -10,6 +10,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.view.View;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -78,8 +79,9 @@ final class ClockView extends View {
         if (w == 0 || h == 0 || !text) return;
         boolean wide = w >= h, up = up();
         Date now = new Date();
+        Locale lang = Lang.locale();
         String t = DateFormat.getTimeFormat(getContext()).format(now);
-        String d = look.date == Look.NONE ? "" : DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), look.pattern()), now).toString();
+        String d = look.date == Look.NONE ? "" : new SimpleDateFormat(DateFormat.getBestDateTimePattern(lang, look.pattern()), lang).format(now);
         float size = w * (wide ? .15f : .27f) * look.size, room = wide ? w * (cut ? .9f : .62f) : w * .9f, edge = h * (.085f - .03f * tight);
         size *= Math.min(1, room / face.timeWidth(t, size));
         if (tight > 0) {

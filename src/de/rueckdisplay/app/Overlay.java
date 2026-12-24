@@ -115,7 +115,7 @@ final class Overlay extends View {
         List<String> l = new ArrayList<String>();
         if (t != null && t.playing) l.add("\u266a " + t.title + (t.artist.isEmpty() ? "" : " \u00b7 " + t.artist));
         l.addAll(Inbox.DECK.lines(2, android.text.format.DateFormat.is24HourFormat(getContext()) ? "HH:mm" : "h:mm a"));
-        setContentDescription(t == null ? null : "Musik: " + t.title + ", " + t.artist);
+        setContentDescription(t == null ? null : Lang.of("Musik: ", "Music: ") + t.title + ", " + t.artist);
         invalidate();
         if (l.equals(lines)) return;
         lines = l;

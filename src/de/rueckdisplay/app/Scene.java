@@ -13,32 +13,35 @@ import org.json.JSONObject;
 
 /** Ein Hauptscreen zur Auswahl: mitgeliefert oder eine eigene Datei. */
 final class Scene {
-    final String id, kind, title, file; // kind: builtin, video, image, web
+    final String id, kind, file; // kind: builtin, video, image, web
+    private final String title, en; // en: englischer Name, nur bei den mitgelieferten
     final boolean clockTop, noClock, folder; // folder: kommt aus dem eigenen Ordner
 
-    private Scene(String id, String kind, String title, String file, boolean clockTop) { this(id, kind, title, file, clockTop, false, false); }
-    private Scene(String id, String kind, String title, String file, boolean clockTop, boolean noClock, boolean folder) {
-        this.id = id; this.kind = kind; this.title = title; this.file = file; this.clockTop = clockTop; this.noClock = noClock; this.folder = folder;
+    private Scene(String id, String kind, String title, String file) { this(id, kind, title, null, file, false, false, false); }
+    private Scene(String id, String kind, String title, String en, String file, boolean clockTop, boolean noClock, boolean folder) {
+        this.id = id; this.kind = kind; this.title = title; this.en = en; this.file = file; this.clockTop = clockTop; this.noClock = noClock; this.folder = folder;
     }
+    private static Scene made(String id, String de, String en, boolean clockTop) { return new Scene(id, "builtin", de, en, "s_" + id + ".html", clockTop, false, false); }
     static Scene fromFolder(String path, String kind, String title, String file, boolean top, boolean noClock) {
-        return new Scene("dir:" + path, kind, title, file, top, noClock, true);
+        return new Scene("dir:" + path, kind, title, null, file, top, noClock, true);
     }
 
     private static final Scene[] BUILT_IN = {
-        new Scene("fuchs", "builtin", "Fuchs", "s_fuchs.html", true),
-        new Scene("quallen", "builtin", "Quallen", "s_quallen.html", false),
-        new Scene("sterne", "builtin", "Sternenflug", "s_sterne.html", false),
-        new Scene("meteore", "builtin", "Sternschnuppen", "s_meteore.html", false),
-        new Scene("galaxie", "builtin", "Galaxie", "s_galaxie.html", false),
-        new Scene("seide", "builtin", "Seidenband", "s_seide.html", false),
-        new Scene("nordlicht", "builtin", "Nordlicht", "s_nordlicht.html", false),
-        new Scene("schnee", "builtin", "Winternacht", "s_schnee.html", true),
-        new Scene("feuerwerk", "builtin", "Feuerwerk", "s_feuerwerk.html", false),
-        new Scene("wal", "builtin", "Himmelswal", "s_wal.html", false),
-        new Scene("neon", "builtin", "Neonfahrt", "s_neon.html", false),
-        new Scene("gluehwurm", "builtin", "Zauberwald", "s_gluehwurm.html", false),
+        made("fuchs", "Fuchs", "Fox", true),
+        made("quallen", "Quallen", "Jellyfish", false),
+        made("sterne", "Sternenflug", "Star flight", false),
+        made("meteore", "Sternschnuppen", "Shooting stars", false),
+        made("galaxie", "Galaxie", "Galaxy", false),
+        made("seide", "Seidenband", "Silk ribbon", false),
+        made("nordlicht", "Nordlicht", "Northern lights", false),
+        made("schnee", "Winternacht", "Winter night", true),
+        made("feuerwerk", "Feuerwerk", "Fireworks", false),
+        made("wal", "Himmelswal", "Sky whale", false),
+        made("neon", "Neonfahrt", "Neon drive", false),
+        made("gluehwurm", "Zauberwald", "Enchanted forest", false),
     };
 
+    String title() { return en == null ? title : Lang.of(title, en); }
     boolean own() { return !kind.equals("builtin"); }
     File media(Context c) { return new File(c.getFilesDir(), file); }
     private File picture(Context c) { return folder ? Folder.picture(c, id.substring(4)) : new File(c.getFilesDir(), id + ".jpg"); }
@@ -62,7 +65,7 @@ final class Scene {
     }
 
     static synchronized Scene add(Context c, String id, String kind, String title, String file) { // läuft im Hintergrund, während vorn vielleicht gerade etwas entfernt wird
-        Scene s = new Scene(id, kind, title, file, false);
+        Scene s = new Scene(id, kind, title, file);
         List<Scene> l = owned(c);
         l.add(s);
         save(c, l);
@@ -83,7 +86,7 @@ final class Scene {
             JSONArray a = new JSONArray(App.prefs(c).getString("own", "[]"));
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
-                l.add(new Scene(o.getString("id"), o.getString("kind"), o.getString("title"), o.getString("file"), false));
+                l.add(new Scene(o.getString("id"), o.getString("kind"), o.getString("title"), o.getString("file")));
             }
         } catch (Exception e) { App.log("Eigene Dateien: " + e); }
         return l;
@@ -105,7 +108,7 @@ final class Scene {
         boolean any = false;
         for (Scene s : l) {
             File to = new File(c.getFilesDir(), s.id + ".mp4");
-            if (s.kind.equals("video") && Media.kind(s.file, null) == null && s.media(c).renameTo(to)) { fixed.add(new Scene(s.id, s.kind, s.title, to.getName(), false)); any = true; }
+            if (s.kind.equals("video") && Media.kind(s.file, null) == null && s.media(c).renameTo(to)) { fixed.add(new Scene(s.id, s.kind, s.title, to.getName())); any = true; }
             else fixed.add(s);
         }
         if (any) save(c, fixed);
@@ -114,7 +117,7 @@ final class Scene {
         String id = "quallen";
         if (!kind.equals("demo") && !file.isEmpty() && new File(c.getFilesDir(), file).isFile()) {
             id = "own" + System.currentTimeMillis();
-            Scene s = add(c, id, kind, plain(p.getString("name", "Eigene Datei")), file);
+            Scene s = add(c, id, kind, plain(p.getString("name", Lang.of("Eigene Datei", "Own file"))), file);
             s.makePicture(c);
         }
         p.edit().putString("scene", id).remove("kind").remove("file").remove("name").apply();

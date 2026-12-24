@@ -34,12 +34,12 @@ public class ClockActivity extends Page {
         all.setFitsSystemWindows(true);
 
         TextView title = new TextView(this);
-        title.setText("‹  Uhr und Datum");
+        title.setText("‹  " + t("Uhr und Datum", "Clock and date"));
         title.setTextSize(22);
         title.setTextColor(Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setPadding(dp(20), dp(18), dp(20), dp(12));
-        title.setContentDescription("Zurück, Uhr und Datum");
+        title.setContentDescription(t("Zurück, Uhr und Datum", "Back, clock and date"));
         title.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); }});
         all.addView(title);
 
@@ -95,7 +95,7 @@ public class ClockActivity extends Page {
         int gap = dp(10), w = (getResources().getDisplayMetrics().widthPixels - dp(40) - 2 * gap) / 3;
         String now = DateFormat.getTimeFormat(this).format(new Date());
 
-        head("Schrift");
+        head(t("Schrift", "Font"));
         LinearLayout row = null;
         for (int i = 0; i < Look.STYLES.length; i++) {
             final Look.Style s = Look.STYLES[i];
@@ -105,7 +105,7 @@ public class ClockActivity extends Page {
                 p.topMargin = dp(8);
                 root.addView(row, p);
             }
-            LinearLayout v = Cards.card(this, new Sample(this, s, clock != null ? clock.ink() : Ink.WHITE, now), s.name, s == look.style, w, dp(12), dp(13), dp(3));
+            LinearLayout v = Cards.card(this, new Sample(this, s, clock != null ? clock.ink() : Ink.WHITE, now), s.name(), s == look.style, w, dp(12), dp(13), dp(3));
             v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) {
                 App.prefs(ClockActivity.this).edit().putString("look", s.id).apply();
                 changed("look");
@@ -115,8 +115,9 @@ public class ClockActivity extends Page {
             row.addView(v, p);
         }
 
-        head("Farbe");
-        row(new String[]{"Passend zum Hintergrund"}, look.auto() ? 0 : -1, new Pick() { public void at(int i) { put("ink", Look.AUTO); }});
+        head(t("Farbe", "Color"));
+        row(new String[]{t("Passend zum Hintergrund", "Match the background")}, look.auto() ? 0 : -1, new Pick() { public void at(int i) { put("ink", Look.AUTO); }});
+        String[] inks = Look.inkNames();
         for (int i = 0; i < Look.INKS.length; i++) {
             final int c = Look.INKS[i];
             if (i % 5 == 0) { row = new LinearLayout(this); row.setPadding(0, dp(10), 0, 0); root.addView(row); }
@@ -136,24 +137,25 @@ public class ClockActivity extends Page {
             in.setMargins(dp(2), dp(2), dp(2), dp(2));
             round.addView(dot, in);
             cell.addView(round, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
-            cell.setContentDescription(Look.INK_NAMES[i] + (look.ink == c ? ", ausgewählt" : ""));
+            cell.setContentDescription(inks[i] + (look.ink == c ? t(", ausgewählt", ", selected") : ""));
             cell.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { put("ink", c); }});
             row.addView(cell, new LinearLayout.LayoutParams(0, dp(52), 1));
         }
-        if (look.auto()) text("Die Farbe folgt sanft dem Bild hinter der Uhr. Auf hellem Grund wird die Schrift dunkel.", 14, 0xFFC9CEEB);
+        if (look.auto()) text(t("Die Farbe folgt sanft dem Bild hinter der Uhr. Auf hellem Grund wird die Schrift dunkel.",
+                "The color gently follows the picture behind the clock. On a bright background the text turns dark."), 14, 0xFFC9CEEB);
 
-        head("Größe");
-        row(Look.SIZE_NAMES, App.prefs(this).getInt("size", 1), new Pick() { public void at(int i) { put("size", i); }});
-        head("Datum");
-        row(Look.DATE_NAMES, look.date, new Pick() { public void at(int i) { put("date", i); }});
+        head(t("Größe", "Size"));
+        row(Look.sizeNames(), App.prefs(this).getInt("size", 1), new Pick() { public void at(int i) { put("size", i); }});
+        head(t("Datum", "Date"));
+        row(Look.dateNames(), look.date, new Pick() { public void at(int i) { put("date", i); }});
         if (App.rotation(this) % 180 == 0) { // hochkant bestimmen die Kameras die Seite
-            head("Position");
-            row(Look.POS_NAMES, look.pos, new Pick() { public void at(int i) { put("pos", i); }});
+            head(t("Position", "Position"));
+            row(Look.posNames(), look.pos, new Pick() { public void at(int i) { put("pos", i); }});
         }
-        head("Anzeigen");
-        check("Uhrzeit und Datum zeigen", "clock", true);
-        check("Uhr auch im gedimmten Zustand zeigen", "aod", true);
-        if (scene.noClock) text("Die gewählte Szene blendet die Uhr aus.", 14, 0xFFFFD27A);
+        head(t("Anzeigen", "Show"));
+        check(t("Uhrzeit und Datum zeigen", "Show time and date"), "clock", true);
+        check(t("Uhr auch im gedimmten Zustand zeigen", "Also show the clock while dimmed"), "aod", true);
+        if (scene.noClock) text(t("Die gewählte Szene blendet die Uhr aus.", "The selected scene hides the clock."), 14, 0xFFFFD27A);
     }
 
     private interface Pick { void at(int i); }
@@ -168,7 +170,7 @@ public class ClockActivity extends Page {
             t.setGravity(Gravity.CENTER);
             t.setTextColor(i == now ? Color.WHITE : 0xFFC9CEEB);
             t.setBackground(plate(i == now ? BLUE : CALM, 12));
-            t.setContentDescription(names[i] + (i == now ? ", ausgewählt" : ""));
+            t.setContentDescription(names[i] + (i == now ? t(", ausgewählt", ", selected") : ""));
             t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { p.at(k); }});
             LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, dp(46), 1);
             if (i > 0) q.leftMargin = dp(8);

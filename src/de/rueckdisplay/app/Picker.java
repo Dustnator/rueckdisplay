@@ -24,7 +24,7 @@ final class Picker extends FrameLayout {
         setBackgroundColor(0xD6060818);
         setOnClickListener(new OnClickListener() { public void onClick(View v) { listener.close(); }});
         final int card = Math.round((right - left) * .64f), gap = Math.round(card * .09f), mid = (left + right) / 2;
-        TextView head = Cards.label(c, "Hauptscreen wählen", Math.round(h * .062f));
+        TextView head = Cards.label(c, Lang.of("Hauptscreen wählen", "Choose a scene"), Math.round(h * .062f));
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(right - left, -2);
         hp.leftMargin = left;
         hp.topMargin = Math.round(h * .08f);
@@ -40,7 +40,7 @@ final class Picker extends FrameLayout {
             final Scene s = all.get(i);
             boolean sel = s.id.equals(now);
             if (sel) at = i;
-            LinearLayout v = Cards.card(c, pictures[i] = new ImageView(c), s.title, sel, card, Math.round(card * .08f), Math.round(h * .068f), Math.round(h * .012f));
+            LinearLayout v = Cards.card(c, pictures[i] = new ImageView(c), s.title(), sel, card, Math.round(card * .08f), Math.round(h * .068f), Math.round(h * .012f));
             v.setOnClickListener(new OnClickListener() { public void onClick(View x) { listener.picked(s); }});
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
             if (i > 0) p.leftMargin = gap;

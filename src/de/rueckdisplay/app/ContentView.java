@@ -157,7 +157,7 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
         crashedAt = now;
         if (scene.kind.equals("video") && crash) startPlayer();
         else if (crashes <= 3) App.MAIN.postDelayed(again, playing ? 1000 : 20000); // im Dunkeln eilt es nicht, spätestens beim Einschalten
-        else failed("stürzt immer wieder ab");
+        else failed(Lang.of("stürzt immer wieder ab", "keeps crashing"));
     }
 
     /** Der Browser spielt das Video nicht: mit Androids eigenem Player versuchen. */
@@ -178,7 +178,7 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     private final Runnable noPicture = new Runnable() { public void run() {
         if (tex == null) return;
         if (!playing) { postDelayed(this, 4000); return; }
-        failed("keine Bilder");
+        failed(Lang.of("keine Bilder", "no picture"));
     }};
     /** Beide Wege gingen nicht: sagen statt schwarz bleiben. */
     private void failed(String why) {
@@ -187,7 +187,8 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
         App.log((film ? "Video lässt sich nicht abspielen (" : "Szene lässt sich nicht zeigen (") + why + "): " + scene.file);
         if (note != null) return;
         note = new TextView(getContext());
-        note.setText((film ? "Dieses Video kann das Handy hier nicht abspielen." : "Diese Szene kann das Handy hier nicht zeigen.") + "\nGrund: " + why);
+        note.setText((film ? Lang.of("Dieses Video kann das Handy hier nicht abspielen.", "The phone can't play this video here.") : Lang.of("Diese Szene kann das Handy hier nicht zeigen.", "The phone can't show this scene here."))
+                + Lang.of("\nGrund: ", "\nReason: ") + why);
         note.setTextColor(Color.WHITE);
         note.setTextSize(15);
         note.setGravity(Gravity.CENTER);
