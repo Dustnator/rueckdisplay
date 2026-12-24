@@ -17,7 +17,7 @@ import java.io.IOException;
 final class Pictures {
     static final int W = 488, H = 298;
 
-    static void make(String kind, File in, String title, File out) {
+    static void make(String kind, File in, File out) {
         Bitmap b = null;
         try {
             if (kind.equals("video")) {
@@ -28,7 +28,7 @@ final class Pictures {
         } catch (Throwable t) { App.log("Vorschaubild: " + t); }
         try {
             FileOutputStream o = new FileOutputStream(out);
-            try { draw(b, title).compress(Bitmap.CompressFormat.JPEG, 86, o); } finally { o.close(); }
+            try { draw(b).compress(Bitmap.CompressFormat.JPEG, 86, o); } finally { o.close(); }
         } catch (IOException e) { App.log("Vorschaubild speichern: " + e); }
     }
 
@@ -61,8 +61,8 @@ final class Pictures {
         return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
     }
 
-    /** Mittig zugeschnitten. Ohne Bild: Farbverlauf mit Namen. */
-    private static Bitmap draw(Bitmap b, String name) {
+    /** Mittig zugeschnitten. Ohne Bild: grauer Verlauf, der Name steht auf der Kachel. */
+    private static Bitmap draw(Bitmap b) {
         Bitmap p = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(p);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -73,13 +73,8 @@ final class Pictures {
             m.postTranslate((W - b.getWidth() * s) / 2, (H - b.getHeight() * s) / 2);
             c.drawBitmap(b, m, paint);
         } else {
-            paint.setShader(new LinearGradient(0, 0, W, H, 0xFF1B2470, 0xFF6A2FB5, Shader.TileMode.CLAMP));
+            paint.setShader(new LinearGradient(0, 0, 0, H, Ui.RAISED, Ui.TILE, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, W, H, paint);
-            paint.setShader(null);
-            paint.setColor(0xFFFFFFFF);
-            paint.setTextSize(36);
-            paint.setTextAlign(Paint.Align.CENTER);
-            c.drawText(name.length() > 20 ? name.substring(0, 19) + "…" : name, W / 2f, H * .54f, paint);
         }
         return p;
     }

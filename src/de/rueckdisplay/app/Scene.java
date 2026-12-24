@@ -22,8 +22,9 @@ final class Scene {
         this.id = id; this.kind = kind; this.title = title; this.en = en; this.file = file; this.clockTop = clockTop; this.noClock = noClock; this.folder = folder;
     }
     private static Scene made(String id, String de, String en, boolean clockTop) { return new Scene(id, "builtin", de, en, "s_" + id + ".html", clockTop, false, false); }
+    static final String FOLDER = "dir:"; // so beginnen die Kennungen aus dem eigenen Ordner
     static Scene fromFolder(String path, String kind, String title, String file, boolean top, boolean noClock) {
-        return new Scene("dir:" + path, kind, title, null, file, top, noClock, true);
+        return new Scene(FOLDER + path, kind, title, null, file, top, noClock, true);
     }
 
     private static final Scene[] BUILT_IN = {
@@ -44,7 +45,7 @@ final class Scene {
     String title() { return en == null ? title : Lang.of(title, en); }
     boolean own() { return !kind.equals("builtin"); }
     File media(Context c) { return new File(c.getFilesDir(), file); }
-    private File picture(Context c) { return folder ? Folder.picture(c, id.substring(4)) : new File(c.getFilesDir(), id + ".jpg"); }
+    private File picture(Context c) { return folder ? Folder.picture(c, id.substring(FOLDER.length())) : new File(c.getFilesDir(), id + ".jpg"); }
 
     static List<Scene> all(Context c) {
         List<Scene> l = owned(c); // Eigenes zuerst
@@ -57,6 +58,12 @@ final class Scene {
         String id = App.prefs(c).getString("scene", "fuchs");
         for (Scene s : all(c)) if (s.id.equals(id) && (!s.own() || s.media(c).isFile())) return s;
         return BUILT_IN[0];
+    }
+
+    /** Der Hauptscreen mit dieser Kennung, sonst der gewählte. */
+    static Scene find(Context c, String id) {
+        for (Scene s : all(c)) if (s.id.equals(id)) return s;
+        return current(c);
     }
 
     static void select(Context c, Scene s) {
@@ -78,6 +85,7 @@ final class Scene {
         save(c, l);
         gone.media(c).delete();
         gone.picture(c).delete();
+        Look.forget(c, gone.id);
     }
 
     private static List<Scene> owned(Context c) {
@@ -112,6 +120,10 @@ final class Scene {
             else fixed.add(s);
         }
         if (any) save(c, fixed);
+        if (p.contains("launcher") || p.contains("setup")) { // Reste aus Versionen bis 1.11, einmal aufräumen
+            new File(c.getExternalFilesDir(null), "thema.zip").delete();
+            p.edit().remove("launcher").remove("setup").apply();
+        }
         if (p.contains("scene") || !p.contains("kind")) return;
         String kind = p.getString("kind", "demo"), file = p.getString("file", "");
         String id = "quallen";
@@ -125,7 +137,7 @@ final class Scene {
 
     static String plain(String name) { int d = name.lastIndexOf('.'); return d > 0 ? name.substring(0, d) : name; }
 
-    void makePicture(Context c) { Pictures.make(kind, media(c), title, picture(c)); }
+    void makePicture(Context c) { Pictures.make(kind, media(c), picture(c)); }
 
     Bitmap preview(Context c) {
         try {

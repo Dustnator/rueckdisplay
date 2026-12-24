@@ -18,14 +18,17 @@ public final class App extends Application {
     private static final StringBuilder LOG = new StringBuilder();
     static Runnable logListener;
 
-    @Override public void onCreate() { super.onCreate(); Lang.use(prefs(this).getString("lang", "")); }
+    @Override public void onCreate() {
+        super.onCreate();
+        CrashActivity.watch(this);
+        Lang.use(prefs(this).getString("lang", ""));
+    }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("s", Context.MODE_PRIVATE); }
     static int rotation(Context c) { return prefs(c).getInt("rot", 0); }
     static boolean fill(Context c) { return prefs(c).getBoolean("fill", true); }
     static boolean lit(Context c) { return prefs(c).getBoolean("lit", false); }
     static boolean avoidCamera(Context c) { return prefs(c).getBoolean("cut", false); }
-    static boolean clock(Context c) { return prefs(c).getBoolean("clock", true); }
     static boolean aod(Context c) { return prefs(c).getBoolean("aod", true); }
     static boolean auto(Context c) { return prefs(c).getBoolean("auto", true); }
     static boolean music(Context c) { return prefs(c).getBoolean("music", true); }
@@ -63,5 +66,4 @@ public final class App extends Application {
         }
         return fallback;
     }
-
 }

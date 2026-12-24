@@ -6,7 +6,7 @@ import android.graphics.Bitmap;
 final class Track {
     static final long PAUSED_MS = 60000; // so lange bleibt ein angehaltener Titel stehen
     static final long SILENT_MS = 15000; // so lange darf "spielt" gemeldet sein, ohne dass Ton kommt
-    static final int GREY = 0xE0282B45;
+    static final int GREY = 0xE01C1C20;
 
     String pkg = "", app = "", title = "", artist = "";
     Bitmap art;

@@ -113,10 +113,8 @@ public class Inbox extends NotificationListenerService {
             if (title.isEmpty()) title = app;
             Notice b = new Notice(s.getKey(), kind, app, title, text, clock ? n.when : 0, x.getBoolean("android.chronometerCountDown"), picture, icon);
             b.print = print;
-            if (DECK.post(b, System.currentTimeMillis())) {
+            if (DECK.post(b, System.currentTimeMillis()))
                 App.log("Hinweis " + new String[]{"", "Live", "Navigation", "Timer", "Nachricht", "Anruf"}[kind] + " von " + s.getPackageName());
-                if (kind == Notice.CALL && !old) KeeperService.ringing();
-            }
         } catch (Throwable t) { App.log("Hinweis von " + s.getPackageName() + ": " + t); }
     }
 

@@ -50,6 +50,7 @@ final class Folder {
         try { c.getContentResolver().releasePersistableUriPermission(Uri.parse(App.prefs(c).getString("folder", "")), Intent.FLAG_GRANT_READ_URI_PERMISSION); }
         catch (Exception ignored) {}
         App.prefs(c).edit().remove("folder").remove("folderName").remove("dir").apply();
+        Look.forget(c, Scene.FOLDER);
         EXEC.execute(new Runnable() { public void run() {
             if (chosen(c)) return; // schon ein neuer gewählt, dessen Einlesen räumt auf
             App.prefs(c).edit().remove("dir").commit(); // falls eben noch eingelesen wurde
@@ -170,23 +171,24 @@ final class Folder {
             if (fresh.contains(i.path) || fresh.contains(i.picture) || !pic.isFile()) {
                 String data = Media.meta(html, "vorschau");
                 int at = data.indexOf("base64,");
-                if (!i.picture.isEmpty() && new File(base, i.picture).isFile()) Pictures.make(Media.IMAGE, new File(base, i.picture), title, pic);
+                if (!i.picture.isEmpty() && new File(base, i.picture).isFile()) Pictures.make(Media.IMAGE, new File(base, i.picture), pic);
                 else if (at > 0) write(pic, Base64.decode(data.substring(at + 7), Base64.DEFAULT));
-                else Pictures.make(i.kind, new File(base, file), title, pic);
+                else Pictures.make(i.kind, new File(base, file), pic);
             }
             pictures.add(pic.getName());
             scenes.put(new JSONObject().put("path", i.path).put("kind", i.kind).put("title", title).put("file", file).put("top", clock.equals("oben")).put("clock", clock));
         }
         if (!folder.equals(App.prefs(c).getString("folder", ""))) return false; // inzwischen entfernt oder ein anderer gewählt
         boolean gone = false;
-        for (Iterator<String> it = stamps.keys(); it.hasNext();) { String k = it.next(); if (!keep.contains(k)) { gone = true; } }
+        for (Iterator<String> i = stamps.keys(); i.hasNext();) gone |= !keep.contains(i.next());
         clean(base, "", keep);
         clean(prev, "", pictures);
         JSONObject next = new JSONObject().put("files", now).put("scenes", scenes).put("left", m.left);
         App.prefs(c).edit().putString("dir", next.toString()).commit();
-        if (!fresh.isEmpty() || gone) Thumbs.stale();
-        if (!fresh.isEmpty() || gone) App.log("Ordner eingelesen: " + scenes.length() + " Szenen, " + fresh.size() + " neu oder geändert" + (m.left > 0 ? ", " + m.left + " ältere weggelassen" : ""));
-        return !fresh.isEmpty() || gone;
+        if (fresh.isEmpty() && !gone) return false;
+        Thumbs.stale();
+        App.log("Ordner eingelesen: " + scenes.length() + " Szenen, " + fresh.size() + " neu oder geändert" + (m.left > 0 ? ", " + m.left + " ältere weggelassen" : ""));
+        return true;
     }
 
     static int left(Context c) { return index(c).optInt("left"); }

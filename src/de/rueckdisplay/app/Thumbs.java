@@ -41,6 +41,9 @@ final class Thumbs {
         }});
     }
 
+    /** Andere Bilder, die im Hintergrund zu lesen sind. */
+    static void run(Runnable r) { EXEC.execute(r); }
+
     /** Im eigenen Ordner hat sich etwas geändert: Bilder neu lesen. */
     static void stale() { version++; DONE.evictAll(); }
 

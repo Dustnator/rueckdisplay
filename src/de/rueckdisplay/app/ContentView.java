@@ -19,11 +19,18 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 import java.io.File;
 
 /** Zeigt einen Hauptscreen: Video, Bild/GIF oder HTML-Animation in Schleife, gedreht, mit Uhr darüber. */
 final class ContentView extends ViewGroup implements TextureView.SurfaceTextureListener {
+    /** Mit allem, nur Animation und Uhr (vorn in der App), nur Vorschaubild und Uhr. */
+    static final int FULL = 0, LIVE = 1, STILL = 2;
+    /** Für LIVE: Es ist etwas zu sehen, oder es wird nichts daraus. */
+    interface Host { void ready(); void failed(); }
+    private final int mode;
+    private final Host host;
     private final int rot = App.rotation(getContext());
     private final boolean fill = App.fill(getContext());
     private final Scene scene;
@@ -32,6 +39,7 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     private TextureView tex;
     private MediaPlayer player;
     private boolean prepared, held, playing = true;
+    private ImageView still;
     private ClockView clock, night;
     private Look look;
     private Backdrop backdrop;
@@ -45,15 +53,18 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
         if (!playing) web.onPause();
     }};
 
-    ContentView(Context c, Scene s) {
+    ContentView(Context c, Scene s, int mode, Host host) {
         super(c);
-        scene = s;
+        scene = s; this.mode = mode; this.host = host;
         setBackgroundColor(Color.BLACK);
         stage = new FrameLayout(c);
         addView(stage);
-        if (s.kind.equals("video") && App.prefs(c).getBoolean("player", false)) startPlayer();
+        if (mode == STILL) {
+            stage.addView(still = new ImageView(c), new FrameLayout.LayoutParams(-1, -1));
+            Thumbs.into(still, s);
+        } else if (s.kind.equals("video") && App.prefs(c).getBoolean("player", false)) startPlayer();
         else openPage();
-        if ((App.music(c) || App.live(c) || App.messages(c)) && Inbox.allowed(c)) {
+        if (mode == FULL && (App.music(c) || App.live(c) || App.messages(c)) && Inbox.allowed(c)) {
             cards = new Overlay(c, s.clockTop, rot, App.avoidCamera(c), new Overlay.Host() {
                 @Override public void lines() {
                     if (night == null || !App.aod(getContext())) return;
@@ -70,25 +81,27 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     /** Uhr nach den Einstellungen aufbauen. Die Animation läuft dabei weiter. */
     void restyle() {
         Context c = getContext();
-        look = Look.of(c);
+        look = Look.of(c, scene);
         boolean top = look.top(scene.clockTop);
         if (backdrop != null) backdrop.run(false);
         backdrop = null;
         if (clock != null) stage.removeView(clock);
         clock = null;
-        if (App.clock(c) && !scene.noClock) {
+        if (look.show && !scene.noClock) {
             clock = new ClockView(c, look, top, rot, App.avoidCamera(c), false, true);
-            stage.addView(clock, web != null || tex != null ? 1 : 0, new FrameLayout.LayoutParams(-1, -1)); // über der Animation, unter den Karten
+            stage.addView(clock, web != null || tex != null || still != null ? 1 : 0, new FrameLayout.LayoutParams(-1, -1)); // über der Animation, unter den Karten
             if (look.auto()) {
-                backdrop = new Backdrop(this, stage, clock);
+                backdrop = new Backdrop(this, stage, clock, mode == FULL);
                 backdrop.start(scene);
                 backdrop.hold(held);
-                backdrop.run(playing && isAttachedToWindow());
+                backdrop.run(mode != STILL && playing && isAttachedToWindow());
             }
         }
         if (cards != null) cards.clockTop(top);
         if (night != null) { dim(false); dim(true); }
     }
+    /** Eine Farbe ausprobieren, gespeichert ist noch nichts. */
+    void ink(int color) { if (clock != null) clock.ink(color, true); }
     /** Die Auswahl liegt darüber: so lange nicht nach dem Hintergrund schauen. */
     void hold(boolean on) {
         held = on;
@@ -115,9 +128,9 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage m) {
                 final String t = m.message();
-                if (t.startsWith(Pages.GOOD)) App.log("Video läuft: " + t.substring(Pages.GOOD.length()));
+                if (t.startsWith(Pages.GOOD)) log("Video läuft: " + t.substring(Pages.GOOD.length()));
                 else if (t.startsWith(Pages.BAD)) post(new Runnable() { public void run() { second(t.substring(Pages.BAD.length())); }});
-                else App.log("Animation: " + t + " (Zeile " + m.lineNumber() + ")");
+                else log("Animation: " + t + " (Zeile " + m.lineNumber() + ")");
                 return true;
             }
             /** Sonst zeigt Android bis zum ersten Bild ein graues Symbol. */
@@ -126,15 +139,16 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(final WebView v, String url) {
                 v.postDelayed(new Runnable() { public void run() {
-                    if (web == null) return;
+                    if (v != web) return; // inzwischen geschlossen oder neu geladen
+                    if (host != null) host.ready();
                     v.evaluateJavascript("innerWidth+'x'+innerHeight", new ValueCallback<String>() {
                         @Override public void onReceiveValue(String r) {
-                            App.log("Animation geladen, Fläche " + r + ", Ansicht " + v.getWidth() + "x" + v.getHeight());
+                            log("Animation geladen, Fläche " + r + ", Ansicht " + v.getWidth() + "x" + v.getHeight());
                         }
                     });
                 }}, 600);
             }
-            @Override public void onReceivedError(WebView v, int code, String d, String url) { App.log("Ladefehler: " + d); }
+            @Override public void onReceivedError(WebView v, int code, String d, String url) { log("Ladefehler: " + d); }
             /** Ab Android 8, daher ohne @Override. Ohne diese Antwort beendet Android die ganze App, wenn der Browser abstürzt. */
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 if (v == web) crashed(d.didCrash());
@@ -148,10 +162,11 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
 
     /** Der Browser rechnet in einem eigenen Prozess, und der ist gerade zu Ende gegangen: neu laden, aber nicht endlos. */
     private void crashed(boolean crash) {
-        App.log("Animation " + (crash ? "abgestürzt" : "vom System beendet, Speicher war knapp"));
+        log("Animation " + (crash ? "abgestürzt" : "vom System beendet, Speicher war knapp"));
         stage.removeView(web);
         web.destroy();
         web = null;
+        if (host != null) { host.failed(); return; }
         long now = SystemClock.elapsedRealtime();
         crashes = now - crashedAt < 60000 ? crashes + 1 : 1;
         crashedAt = now;
@@ -163,7 +178,7 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     /** Der Browser spielt das Video nicht: mit Androids eigenem Player versuchen. */
     private void second(String why) {
         if (web == null || tex != null) return;
-        App.log("Video im Browser: " + why + ". Versuche den zweiten Weg");
+        log("Video im Browser: " + why + ". Versuche den zweiten Weg");
         stage.removeView(web);
         web.destroy();
         web = null;
@@ -183,14 +198,16 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     /** Beide Wege gingen nicht: sagen statt schwarz bleiben. */
     private void failed(String why) {
         removeCallbacks(noPicture);
+        if (host != null) { host.failed(); return; }
         boolean film = scene.kind.equals("video");
-        App.log((film ? "Video lässt sich nicht abspielen (" : "Szene lässt sich nicht zeigen (") + why + "): " + scene.file);
+        log((film ? "Video lässt sich nicht abspielen (" : "Szene lässt sich nicht zeigen (") + why + "): " + scene.file);
         if (note != null) return;
         note = new TextView(getContext());
         note.setText((film ? Lang.of("Dieses Video kann das Handy hier nicht abspielen.", "The phone can't play this video here.") : Lang.of("Diese Szene kann das Handy hier nicht zeigen.", "The phone can't show this scene here."))
                 + Lang.of("\nGrund: ", "\nReason: ") + why);
-        note.setTextColor(Color.WHITE);
+        note.setTextColor(Ui.TEXT);
         note.setTextSize(15);
+        note.setTypeface(Fonts.plain(getContext()));
         note.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, -1);
         p.leftMargin = getWidth() * 3 / 10;
@@ -236,7 +253,7 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
             player.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { public void onPrepared(MediaPlayer p) {
                 prepared = true;
                 fit();
-                App.log("Video bereit, " + p.getVideoWidth() + "x" + p.getVideoHeight());
+                log("Video bereit, " + p.getVideoWidth() + "x" + p.getVideoHeight());
                 if (playing) p.start();
             }});
             player.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer p, int a, int b) {
@@ -248,9 +265,14 @@ final class ContentView extends ViewGroup implements TextureView.SurfaceTextureL
     }
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) { fit(); }
     @Override public void onSurfaceTextureUpdated(SurfaceTexture s) {
-        if (++frames == 3) { removeCallbacks(noPicture); App.log("Video läuft mit Androids Player"); }
+        if (++frames != 3) return;
+        removeCallbacks(noPicture);
+        log("Video läuft mit Androids Player");
+        if (host != null) host.ready();
     }
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { releasePlayer(); return true; }
+
+    private void log(String s) { if (mode == FULL) App.log(s); }
 
     private void releasePlayer() {
         if (player != null) player.release();

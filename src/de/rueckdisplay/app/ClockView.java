@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -23,7 +22,7 @@ final class ClockView extends View {
     private final int rot;
     private final Look look;
     private final Face face;
-    private final TextPaint note = new TextPaint(new Paint(Paint.ANTI_ALIAS_FLAG));
+    private final TextPaint note = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private List<String> lines = new ArrayList<String>();
     private int from, to;
     private long since = -FADE_MS;
@@ -40,7 +39,7 @@ final class ClockView extends View {
         this.look = look; this.top = top; this.rot = rot; this.cut = cut; this.dim = dim; this.text = text;
         face = new Face(c, look.style, dim);
         from = to = look.auto() ? Ink.WHITE : look.ink;
-        note.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        note.setTypeface(Fonts.plain(c));
         note.setColor(0xFF7E7E7E);
         if (dim) setBackgroundColor(0xFF000000);
         else if (look.style.effect == Look.GLOW) setLayerType(LAYER_TYPE_HARDWARE, null); // der Schein muss nicht für jedes Bild der Animation neu entstehen
@@ -82,7 +81,7 @@ final class ClockView extends View {
         Locale lang = Lang.locale();
         String t = DateFormat.getTimeFormat(getContext()).format(now);
         String d = look.date == Look.NONE ? "" : new SimpleDateFormat(DateFormat.getBestDateTimePattern(lang, look.pattern()), lang).format(now);
-        float size = w * (wide ? .15f : .27f) * look.size, room = wide ? w * (cut ? .9f : .62f) : w * .9f, edge = h * (.085f - .03f * tight);
+        float size = w * (wide ? .15f : .27f) * look.scale(), room = wide ? w * (cut ? .9f : .62f) : w * .9f, edge = h * (.085f - .03f * tight);
         size *= Math.min(1, room / face.timeWidth(t, size));
         if (tight > 0) {
             Place p = new Place((int) w, (int) h, rot, cut, top);

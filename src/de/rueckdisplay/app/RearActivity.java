@@ -2,11 +2,11 @@ package de.rueckdisplay.app;
 
 import android.app.Activity;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -46,26 +46,18 @@ public class RearActivity extends Activity {
     private float x0, y0;
     private long t0, startedAt;
     private boolean oneFinger, eaten;
-    private final Runnable stranded = new Runnable() { public void run() {
-        App.log("Fenster blieb auf dem Hauptdisplay, schließe es");
-        finish();
-    }};
 
-    /** Läuft es hinten (nicht nur auf dem Weg dorthin)? */
+    /** Läuft es hinten? */
     boolean onRear() { return view != null && !isFinishing(); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         String token = getIntent().getStringExtra("token");
         if (token == null || !token.equals(KeeperService.token)) { finish(); return; }
+        int id = getWindowManager().getDefaultDisplay().getDisplayId();
+        if (id == Display.DEFAULT_DISPLAY) { finish(); KeeperService.onOpenedOnMain(); return; } // unsichtbar würde es vorn alles blockieren
         current = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
-        int id = getWindowManager().getDefaultDisplay().getDisplayId();
-        if (id == Display.DEFAULT_DISPLAY) { // nur auf dem Weg nach hinten
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
-            if (KeeperService.onOpenedOnMain(getTaskId())) App.MAIN.postDelayed(stranded, 2500); else finish();
-            return;
-        }
         if (getIntent().getBooleanExtra("wake", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         try { Activity.class.getMethod("setTranslucent", boolean.class).invoke(this, false); } catch (Throwable ignored) {}
         root = new FrameLayout(this);
@@ -74,7 +66,7 @@ public class RearActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         window();
-        view = new ContentView(this, Scene.current(this));
+        view = new ContentView(this, Scene.current(this), ContentView.FULL, null);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         rear = id;
@@ -92,6 +84,8 @@ public class RearActivity extends Activity {
         current.view.check();
         current.dimmer.minute();
     }
+    /** Eine Schriftfarbe ausprobieren, solange der Finger auf dem Farbfeld liegt. */
+    static void ink(int color) { if (current != null && current.onRear()) current.view.ink(color); }
     /** Aussehen der Uhr geändert: nur sie neu aufbauen, die Animation läuft weiter. */
     static void restyle() {
         if (current == null || !current.onRear()) return;
@@ -127,7 +121,7 @@ public class RearActivity extends Activity {
         if (!onRear()) return;
         window();
         final ContentView old = view;
-        view = new ContentView(this, Scene.current(this));
+        view = new ContentView(this, Scene.current(this), ContentView.FULL, null);
         root.addView(view, 0, new FrameLayout.LayoutParams(-1, -1));
         view.dim(dimmer.dim());
         view.play(started && !dimmer.dim());
@@ -139,12 +133,10 @@ public class RearActivity extends Activity {
         int n = App.prefs(this).getInt("hint", 0);
         if (n >= 3) return;
         App.prefs(this).edit().putInt("hint", n + 1).apply();
-        final TextView t = Cards.label(this, Lang.of("Lange drücken: Hauptscreen wählen", "Long press: choose a scene"), 32);
+        final TextView t = Ui.label(this, Lang.of("Lange drücken: Hauptscreen wählen", "Long press: choose a scene"), 0, Ui.TEXT, Fonts.bold(this));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 30);
         t.setPadding(36, 18, 36, 20);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(0xCC10132E);
-        g.setCornerRadius(40);
-        t.setBackground(g);
+        t.setBackground(Ui.plate(0xCC1A1A1D, 40));
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         p.rightMargin = 40;
         root.addView(t, p);
@@ -215,7 +207,6 @@ public class RearActivity extends Activity {
     }
     @Override protected void onDestroy() {
         super.onDestroy();
-        App.MAIN.removeCallbacks(stranded);
         if (current == this) current = null;
         if (view != null) { // auch die gerade ausgeblendeten schließen
             ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(displays);

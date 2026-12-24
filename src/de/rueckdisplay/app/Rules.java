@@ -1,9 +1,6 @@
 package de.rueckdisplay.app;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-/** Reine Regeln ohne Android: Wischgesten erkennen und "am stack list" lesen. */
+/** Reine Regeln ohne Android: Wischgesten erkennen. */
 final class Rules {
     static final int NONE = 0, SIDE = 1, OTHER = 2;
 
@@ -18,32 +15,6 @@ final class Rules {
         if (ay >= h * .22f && ay >= 1.5f * ax) return OTHER;
         return NONE;
     }
-
-    private static final Pattern ROOT = Pattern.compile("^RootTask id=\\d+ .*\\bdisplayId=(\\d+)\\b.*");
-    private static final Pattern TASK = Pattern.compile("^\\s+taskId=\\d+: ([\\w.$]+/[\\w.$]+).*");
-
-    /** Die Komponente der vordersten App auf einem Display, sonst "". */
-    static String front(String out, int display) { return find(out, display, null, null); }
-
-    /** Die Komponente einer App (Paket, Klassenname enthält word) auf einem Display, sonst "". */
-    static String find(String out, int display, String pkg, String word) {
-        boolean here = false;
-        for (String line : out.split("\n")) {
-            Matcher r = ROOT.matcher(line);
-            if (r.matches()) { here = Integer.parseInt(r.group(1)) == display; continue; }
-            Matcher t = here ? TASK.matcher(line) : null;
-            if (t == null || !t.matches()) continue;
-            String c = t.group(1);
-            if (pkg == null) return c;
-            if (c.startsWith(pkg + "/") && (word == null || c.toLowerCase().contains(word))) return c;
-        }
-        return "";
-    }
-
-    static String pkg(String component) { int i = component.indexOf('/'); return i < 0 ? component : component.substring(0, i); }
-
-    /** Nur unverdächtige Komponentennamen dürfen in einen Befehl. */
-    static boolean safe(String component) { return component != null && component.matches("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+"); }
 
     private Rules() {}
 }

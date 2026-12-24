@@ -5,13 +5,9 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.Typeface;
-import java.util.HashMap;
-import java.util.Map;
 
 /** Zeichnet Uhrzeit und Datum in der gewählten Schrift, samt Schein, Kontur oder dunklen Segmenten. */
 final class Face {
-    private static final Map<String, Typeface> FONTS = new HashMap<String, Typeface>();
     private final Look.Style s;
     private final boolean dim;
     private final Paint time = new Paint(Paint.ANTI_ALIAS_FLAG), date = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -22,20 +18,10 @@ final class Face {
     /** dim: für das gedimmte Display, also grau und ohne Schein. */
     Face(Context c, Look.Style s, boolean dim) {
         this.s = s; this.dim = dim;
-        time.setTypeface(font(c, s.time, "sans-serif-light"));
-        date.setTypeface(font(c, s.date, "sans-serif"));
+        time.setTypeface(Fonts.get(c, s.time, "sans-serif-light"));
+        date.setTypeface(Fonts.get(c, s.date, "sans-serif"));
         if (s.effect == Look.LINE) { time.setStrokeJoin(Paint.Join.ROUND); time.setLetterSpacing(.03f); }
         ink(dim ? 0xFF9C9C9C : Ink.WHITE);
-    }
-
-    private static Typeface font(Context c, String file, String own) {
-        if (file == null) return Typeface.create(own, Typeface.NORMAL);
-        Typeface t = FONTS.get(file);
-        if (t != null) return t;
-        try { t = Typeface.createFromAsset(c.getAssets(), "schriften/" + file + ".ttf"); }
-        catch (RuntimeException e) { App.log("Schrift " + file + ": " + e); t = Typeface.create(own, Typeface.NORMAL); }
-        FONTS.put(file, t);
-        return t;
     }
 
     void ink(int color) { ink = color; soft = dim ? 0xFF7E7E7E : Ink.fade(color, .95f); }

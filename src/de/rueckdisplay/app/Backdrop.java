@@ -18,12 +18,13 @@ final class Backdrop implements PixelCopy.OnPixelCopyFinishedListener {
     private final ClockView clock;
     private final Bitmap small = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
     private final RectF area = new RectF(), time = new RectF(), date = new RectF();
+    private final boolean tell;
     private boolean on, held, busy, seen, told;
     private int fails; // hintereinander, seit dem Einschalten
     private final Runnable look = new Runnable() { public void run() { look(); }};
 
-    /** page: die ganze Fläche, stage: die darin vielleicht gedrehte Bühne mit der Uhr. */
-    Backdrop(View page, View stage, ClockView clock) { this.page = page; this.stage = stage; this.clock = clock; }
+    /** page: die ganze Fläche, stage: die darin vielleicht gedrehte Bühne mit der Uhr. tell: im Protokoll Bescheid geben. */
+    Backdrop(View page, View stage, ClockView clock, boolean tell) { this.page = page; this.stage = stage; this.clock = clock; this.tell = tell; }
 
     void run(boolean on) {
         this.on = on;
@@ -44,6 +45,17 @@ final class Backdrop implements PixelCopy.OnPixelCopyFinishedListener {
         int[] px = new int[240];
         for (int i = 0; i < 20; i++) for (int k = 0; k < 12; k++) px[n++] = b.getPixel(x + i * w * 2 / 100, y + k * h * 3 / 100);
         return Ink.from(px, Ink.WHITE);
+    }
+
+    /** Farbe, in der dieses Bild seine Umgebung anleuchtet. */
+    static int shine(Bitmap b) { return Ink.shine(grid(b, 20, 12)); }
+    /** Schriftfarben, die im Bild vorkommen. */
+    static int[] palette(Bitmap b) { return Ink.palette(grid(b, 60, 36), 6); }
+    private static int[] grid(Bitmap b, int nx, int ny) {
+        int w = b.getWidth(), h = b.getHeight(), n = 0;
+        int[] px = new int[nx * ny];
+        for (int i = 0; i < nx; i++) for (int k = 0; k < ny; k++) px[n++] = b.getPixel((2 * i + 1) * w / (2 * nx), (2 * k + 1) * h / (2 * ny));
+        return px;
     }
 
     private void look() {
@@ -82,7 +94,7 @@ final class Backdrop implements PixelCopy.OnPixelCopyFinishedListener {
         }
         if (n == 0 || black && !seen) return; // die Animation lädt noch, oder das Handy gibt sie nicht her
         int to = Ink.from(java.util.Arrays.copyOf(px, n), clock.ink());
-        if (!seen) App.log("Uhr passt sich dem Hintergrund an");
+        if (!seen && tell) App.log("Uhr passt sich dem Hintergrund an");
         seen = true;
         fails = 0;
         if (Ink.far(to, clock.ink()) > 10) clock.ink(to, false); // Kleinigkeiten nicht nachziehen, das sieht nur unruhig aus
@@ -90,7 +102,7 @@ final class Backdrop implements PixelCopy.OnPixelCopyFinishedListener {
 
     /** Geht es nicht, bleibt die Farbe, wie sie ist, zuerst also die aus dem Vorschaubild. Beim nächsten Einschalten neuer Versuch. */
     private void failed(String why) {
-        if (++fails < 5 || told) return;
+        if (++fails < 5 || told || !tell) return;
         told = true;
         App.log("Farbe hinter der Uhr nicht lesbar: " + why);
     }

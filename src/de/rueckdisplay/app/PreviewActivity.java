@@ -1,28 +1,28 @@
 package de.rueckdisplay.app;
 
-import android.app.Activity;
 import android.os.Bundle;
-import android.view.ViewGroup;
-import android.widget.FrameLayout;
+import android.view.Gravity;
+import android.widget.TextView;
 
-/** Vorschau auf dem Hauptdisplay im Format des Rückdisplays. */
-public class PreviewActivity extends Activity {
-    private ContentView view;
+/** Vorschau auf dem Hauptdisplay: das Rückdisplay groß und zum Antippen. */
+public class PreviewActivity extends Page {
+    private Phone phone;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setContentView(build());
+        Scene s = Scene.current(this);
+        phone = new Phone(this, true);
+        phone.use(s);
+        root.addView(phone);
+        TextView name = add(Ui.label(this, s.title(), 34, Ui.TEXT, Fonts.title(this)), 4), hint = text(t("Tippe auf das Display: So reagiert die Animation.", "Tap the display to see how the animation reacts."));
+        name.setGravity(Gravity.CENTER);
+        hint.setGravity(Gravity.CENTER);
+        add(Ui.pill(this, t("Fertig", "Done"), true, new Runnable() { public void run() { finish(); }}), 28);
+        fill(root);
     }
-    private ViewGroup build() {
-        FrameLayout f = new FrameLayout(this);
-        f.setBackgroundColor(0xFF202024);
-        view = new ContentView(this, Scene.current(this));
-        int w = getResources().getDisplayMetrics().widthPixels;
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w, w * 596 / 976);
-        p.gravity = android.view.Gravity.CENTER;
-        f.addView(view, p);
-        return f;
-    }
-    @Override protected void onStart() { super.onStart(); view.play(true); }
-    @Override protected void onStop() { super.onStop(); view.play(false); }
-    @Override protected void onDestroy() { super.onDestroy(); view.close(); }
+    @Override void inset(int top) { phone.space(top + getResources().getDisplayMetrics().heightPixels / 8); }
+    @Override void changed(String key) {}
+    @Override protected void onStart() { super.onStart(); phone.play(true); }
+    @Override protected void onStop() { super.onStop(); phone.play(false); }
+    @Override protected void onDestroy() { super.onDestroy(); phone.close(); }
 }

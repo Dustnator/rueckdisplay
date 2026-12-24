@@ -22,16 +22,16 @@ import java.util.List;
  * Gezeichnet wird in den Maßen des 976x596-Displays, Place rechnet um.
  */
 final class Overlay extends View {
+    /** Wer die Uhr zeichnet: neuer Text fürs gedimmte Display, und wie weit die große Steuerung offen ist (0 bis 1). */
+    interface Host { void lines(); void big(float k); }
     private static final int NOTHING = 0, PLAY = 1, NEXT = 2, PREV = 3, MUSIC = 4, NOTE = 5;
     private static final int WHITE = 0xFFFFFFFF, SOFT = 0xC4FFFFFF, FAINT = 0x99FFFFFF, GREEN = 0xE0124534;
     private static final long BIG_MS = 10000;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Typeface bold = Typeface.create("sans-serif-medium", Typeface.NORMAL), plain = Typeface.create("sans-serif", Typeface.NORMAL);
+    private final Typeface bold = Fonts.bold(getContext()), plain = Fonts.plain(getContext());
     private final Path path = new Path();
     private final RectF r = new RectF();
     private final int rot;
-    /** Wer die Uhr zeichnet: neuer Text fürs gedimmte Display, und wie weit die große Steuerung offen ist (0 bis 1). */
-    interface Host { void lines(); void big(float k); }
     private final boolean cut;
     private boolean clockTop;
     private final Host host;
@@ -230,24 +230,24 @@ final class Overlay extends View {
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(5);
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(fade(0x3DFFFFFF, 1 - k));
+            p.setColor(Ink.fade(0x3DFFFFFF, 1 - k));
             c.drawCircle(x, y, ring, p);
-            p.setColor(fade(WHITE, 1 - k));
+            p.setColor(Ink.fade(WHITE, 1 - k));
             r.set(x - ring, y - ring, x + ring, y + ring);
             if (t.length > 0) c.drawArc(r, -90, 360 * t.part(now), false, p);
             p.setStyle(Paint.Style.FILL);
         }
-        if (k > 0) dot(c, x, y, ring, fade(WHITE, k));
+        if (k > 0) dot(c, x, y, ring, Ink.fade(WHITE, k));
         int ink = (int) mix(255, 20, k);
         sign(c, PLAY, x, y, mix(17, 21, k), 0xFF000000 | ink << 16 | ink << 8 | (int) mix(255, 40, k));
         if (hasNext() || k > 0) {
             float nx = mix(w - 58, w * .82f, k);
             if (pressed == NEXT) dot(c, nx, y, 48, 0x33FFFFFF);
-            sign(c, NEXT, nx, y, mix(17, 24, k), fade(WHITE, (t.next ? 1 : .3f) * (hasNext() ? 1 : k)));
+            sign(c, NEXT, nx, y, mix(17, 24, k), Ink.fade(WHITE, (t.next ? 1 : .3f) * (hasNext() ? 1 : k)));
         }
         if (k > 0) {
             if (pressed == PREV) dot(c, w * .18f, y, 48, 0x33FFFFFF);
-            sign(c, PREV, w * .18f, y, 24, fade(WHITE, (t.prev ? 1 : .3f) * k));
+            sign(c, PREV, w * .18f, y, 24, Ink.fade(WHITE, (t.prev ? 1 : .3f) * k));
         }
         end(c);
     }
@@ -278,13 +278,11 @@ final class Overlay extends View {
         end(c);
     }
 
-    private static int fade(int color, float a) { return Math.round((color >>> 24) * Math.max(0, Math.min(1, a))) << 24 | color & 0xFFFFFF; }
-
     private void text(Canvas c, String s, float x, float y, float size, int color, Typeface f, float room, Paint.Align align, float a) {
         p.setTypeface(f);
         p.setTextSize(size);
         p.setTextAlign(align);
-        p.setColor(fade(color, a));
+        p.setColor(Ink.fade(color, a));
         c.drawText(fit(s, room), x, y, p);
     }
     /** Kürzt mit Auslassungspunkten. Schrift und Größe müssen schon eingestellt sein. */
@@ -320,7 +318,7 @@ final class Overlay extends View {
     }
     private void dot(Canvas c, float x, float y, float radius, int color) { p.setColor(color); c.drawCircle(x, y, radius, p); }
     private void bar(Canvas c, float x0, float x1, float y, float part, int color, float a) {
-        p.setColor(fade(color, a));
+        p.setColor(Ink.fade(color, a));
         r.set(x0, y - 4, Math.max(x0 + 8, mix(x0, x1, part)), y + 4);
         c.drawRoundRect(r, 4, 4, p);
     }

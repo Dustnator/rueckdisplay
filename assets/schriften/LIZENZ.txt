@@ -1,4 +1,4 @@
-Schriften der Uhr / Fonts of the clock
+Schriften der App und der Uhr / Fonts of the app and the clock
 
 Alle Schriften in diesem Ordner stehen unter der SIL Open Font License 1.1 (Text unten). Es sind geänderte Fassungen:
 auf die nötigen Zeichen gekürzt, teils mit neuem Doppelpunkt, und deshalb umbenannt in "Rueckdisplay ...". Die Urheber
@@ -8,6 +8,8 @@ All fonts in this folder are licensed under the SIL Open Font License 1.1 (see b
 reduced to the characters needed, some with a new colon, and therefore renamed to "Rueckdisplay ...". The authors of
 the originals are not affiliated with this app. Built with fonts/build.py.
 
+app-titel.ttf, app-fest.ttf, app-text.ttf: Inter
+    Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 kraeftig.ttf, text.ttf: Outfit
     Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 weich.ttf: Fredoka

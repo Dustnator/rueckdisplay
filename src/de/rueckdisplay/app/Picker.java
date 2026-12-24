@@ -1,6 +1,8 @@
 package de.rueckdisplay.app;
 
 import android.content.Context;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -21,13 +23,15 @@ final class Picker extends FrameLayout {
     Picker(Context c, int w, int h, int left, int right, Listener l) {
         super(c);
         listener = l;
-        setBackgroundColor(0xD6060818);
+        setBackgroundColor(0xEB000000);
         setOnClickListener(new OnClickListener() { public void onClick(View v) { listener.close(); }});
-        final int card = Math.round((right - left) * .64f), gap = Math.round(card * .09f), mid = (left + right) / 2;
-        TextView head = Cards.label(c, Lang.of("Hauptscreen wählen", "Choose a scene"), Math.round(h * .062f));
+        final int card = Math.round((right - left) * .74f), gap = Math.round(card * .05f), mid = (left + right) / 2;
+        TextView head = Ui.label(c, Lang.of("Hauptscreen wählen", "Choose a scene"), 0, Ui.TEXT, Fonts.title(c));
+        head.setTextSize(TypedValue.COMPLEX_UNIT_PX, h * .068f);
+        head.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(right - left, -2);
         hp.leftMargin = left;
-        hp.topMargin = Math.round(h * .08f);
+        hp.topMargin = Math.round(h * .1f);
         addView(head, hp);
 
         LinearLayout row = new LinearLayout(c);
@@ -40,9 +44,10 @@ final class Picker extends FrameLayout {
             final Scene s = all.get(i);
             boolean sel = s.id.equals(now);
             if (sel) at = i;
-            LinearLayout v = Cards.card(c, pictures[i] = new ImageView(c), s.title(), sel, card, Math.round(card * .08f), Math.round(h * .068f), Math.round(h * .012f));
+            Card v = new Card(c, pictures[i] = new ImageView(c), s.title(), Math.round(card * .09f), h * .06f, true);
+            v.select(sel);
             v.setOnClickListener(new OnClickListener() { public void onClick(View x) { listener.picked(s); }});
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(card, card * 596 / 976);
             if (i > 0) p.leftMargin = gap;
             row.addView(v, p);
         }
@@ -55,7 +60,7 @@ final class Picker extends FrameLayout {
         strip.setOverScrollMode(OVER_SCROLL_NEVER);
         strip.addView(row);
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, -2);
-        sp.topMargin = Math.round(h * .235f);
+        sp.topMargin = Math.round(h * .27f);
         addView(strip, sp);
         final int start = at * (card + gap);
         strip.addOnLayoutChangeListener(new OnLayoutChangeListener() {

@@ -20,7 +20,6 @@ export KEY_PASS
 rm -rf out gen && mkdir -p out/classes out/stubs gen
 APK=Rueckdisplay.apk
 if [ "$1" = musik ]; then APK=Rueckdisplay_Musik.apk; cp AndroidManifest.xml out/; else sed '/<!-- Musik/,/<!-- \/Musik -->/d' AndroidManifest.xml > out/AndroidManifest.xml; fi
-for f in aidl/moe/shizuku/server/*.aidl; do aidl -paidl/framework.aidl -Iaidl -ogen "$f"; done
 aapt package -f -m -J gen -M out/AndroidManifest.xml -S res -A assets -I "$J" -0 arsc -F out/base.apk
 javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$J" -d out/stubs $(find stubs -name '*.java')
 javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$J" -cp out/stubs -d out/classes $(find src gen -name '*.java')

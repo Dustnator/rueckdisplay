@@ -1,9 +1,8 @@
 package de.rueckdisplay.app;
-import java.io.*;
 public class Pick {
     static int bad;
     static void eq(String n, int a, int b) { System.out.println((a == b ? "ok      " : "FEHLER  ") + n + " " + a); if (a != b) bad++; }
-    public static void main(String[] x) throws Exception {
+    public static void main(String[] x) {
         int s = 474, n = 8;
         eq("Ruhe auf 0", Picker.target(0, 0, s, n), 0);
         eq("Losgelassen kurz nach 1", Picker.target(s + 60, 0, s, n), 1);
@@ -19,7 +18,6 @@ public class Pick {
         eq("Seitlich", Rules.swipe(800, 300, 400, 320, 200, 976, 596), Rules.SIDE);
         eq("Hoch", Rules.swipe(700, 450, 710, 200, 200, 976, 596), Rules.OTHER);
         eq("Tippen", Rules.swipe(700, 450, 706, 452, 90, 976, 596), Rules.NONE);
-        PrintWriter w = new PrintWriter(x[0] + "/cmd.sh"); w.println(Commands.setup("de.rueckdisplay.app")); w.println("echo ===="); w.println(Commands.restore(x[0] + "/slots")); w.println("echo ===="); w.println(Commands.look()); w.close();
         System.out.println(bad == 0 ? "ALLES OK" : bad + " FEHLER");
     }
 }
